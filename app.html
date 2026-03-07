@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html lang="en">
+<html id="html-root" lang="en">
 <head>
   <meta charset="UTF-8"/>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"/>
   <title>Executive Card Studio</title>
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
@@ -15,8 +15,13 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     *{box-sizing:border-box;margin:0;padding:0}
-    body{font-family:'Inter',system-ui,sans-serif;background:#F0F2F5;overflow:hidden;height:100vh}
-    #root{height:100vh;display:flex;flex-direction:column}
+    /* iOS Safari: 100vh includes browser chrome, use dvh/fill-available fallback */
+    html{height:100%;height:-webkit-fill-available}
+    body{font-family:'Inter',system-ui,sans-serif;background:#F0F2F5;overflow:hidden;
+         height:100vh;height:100dvh;height:-webkit-fill-available}
+    #root{height:100vh;height:100dvh;height:-webkit-fill-available;display:flex;flex-direction:column}
+    /* Eliminate 300ms tap delay on all buttons and links */
+    button,a,input,select,label{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
     ::-webkit-scrollbar{width:5px;height:5px}
     ::-webkit-scrollbar-track{background:transparent}
     ::-webkit-scrollbar-thumb{background:#D1D5DB;border-radius:3px}
@@ -29,186 +34,328 @@
     @keyframes slideUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
     @keyframes fadeIn{from{opacity:0}to{opacity:1}}
     @keyframes toast{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:translateX(0)}}
+    @keyframes slideIn{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:translateX(0)}}
     .modal-enter{animation:slideUp .25s ease-out}
     .fade-in{animation:fadeIn .2s ease-out}
     .toast-enter{animation:toast .3s ease-out}
+    .slide-in{animation:slideIn .2s ease-out}
   </style>
 </head>
 <body>
 <div id="root"></div>
 
 <script type="text/babel">
-const { useState, useEffect, useRef, useCallback, createContext, useContext, useReducer } = React;
+const { useState, useEffect, useRef, createContext, useContext } = React;
 
-// ─── DATA ────────────────────────────────────────────────────────────────────
+// ─── STRINGS (EN / AR) ───────────────────────────────────────────────────────
+const STRINGS = {
+  en: {
+    appName:'Executive Card Studio', langBtn:'عر',
+    templates:'⊞ Templates', present:'▶ Present',
+    newCard:'+ New Card', search:'Search...', myCards:'MY CARDS', noCards:'No cards yet',
+    load:'Load', delete:'Delete',
+    content:'Content', design:'Design', layout:'Layout', export:'Export',
+    cardIdentity:'Card Identity', titleField:'Title *', subtitleField:'Subtitle',
+    catLabelField:'Category Label', refCodeField:'Reference Code',
+    enterTitle:'Enter a compelling title...', enterSubtitle:'Optional subtitle',
+    enterCat:'e.g. POLICY BRIEF', enterRef:'e.g. PA-1.1-3',
+    contentSections:'Content Sections', addSection:'+ Add', sectionLabelPh:'SECTION LABEL',
+    contentType:'Content Type', textMode:'Text', bulletsMode:'Bullets', tagsMode:'Tags',
+    enterContent:'Enter content...', addBullet:'+ Add bullet', bulletPh:'Bullet',
+    addTagPh:'Add tag...', add:'Add', pairNext:'Pair with next (2-col)',
+    footer:'Footer', institution:'Institution', date:'Date', badgeText:'Badge Text',
+    institutionPh:'Ministry of...', badgePh:'e.g. CONFIDENTIAL',
+    showInstitution:'Show institution', showDate:'Show date', showBadge:'Show badge',
+    kpiMetrics:'KPI Metrics', kpiValue:'Value', kpiLabel:'Label', kpiChange:'Change', kpiTrend:'Trend',
+    trendUp:'↑ Up', trendDown:'↓ Down', trendNeutral:'→ Neutral',
+    themePresets:'Theme Presets', headerStyle:'Header Style',
+    decorativeShape:'Decorative Shape', shapeOpacity:'Shape Opacity',
+    catLabelToggle:'Cat. Label', refCodeToggle:'Ref Code', titleSize:'Title Size',
+    sizeM:'M', sizeL:'L', sizeXL:'XL',
+    colors:'Colors', headerBg:'Header BG', headerText:'Header Text', accentColor:'Accent',
+    bodyBg:'Body BG', bodyText:'Body Text', tagBg:'Tag BG',
+    typography:'Typography', fontFamily:'Font Family', titleWeight:'Title Weight',
+    bold:'Bold', black:'Black', bodyLineHeight:'Body Line Height',
+    sectionSpacing:'Section Spacing (px)', rtlLayout:'RTL Layout',
+    cardAppearance:'Card Appearance', cornerRadius:'Corner Radius',
+    cardShadow:'Card Shadow', shadowNone:'None', shadowLow:'Low', shadowMed:'Med', shadowHigh:'High',
+    bgPattern:'Body Pattern', patNone:'None', patDots:'Dots', patGrid:'Grid', patLines:'Lines',
+    sectionLabelStyle:'Label Style', lblPlain:'Plain', lblBadge:'Badge', lblPill:'Pill', lblLine:'Line',
+    cardBorder:'Card Border', borderWidth:'Width', borderColor:'Color',
+    cardOrientation:'Card Orientation', spacingPreset:'Spacing Preset',
+    compact:'Compact', balanced:'Balanced', airy:'Airy',
+    orientPortrait:'Portrait A4', orientLandscape:'Landscape A4', orient169:'16:9 Wide',
+    orientSquare:'Square 1:1', orientMobile:'Mobile Story',
+    previewLabel:'Preview', pngExport:'PNG Export', scaleLabel:'Scale',
+    pdfExport:'PDF Export', quickActions:'Quick Actions',
+    exportPNG:'Export PNG', exportPDF:'Export PDF',
+    copyClipboard:'Copy to Clipboard', copied:'Copied!', exporting:'Exporting…',
+    chooseTemplate:'Choose a Template',
+    templateSubtitle:'Select a template to start with pre-filled content.',
+    searchTemplates:'Search templates...', useTemplate:'Use →', sectionsLabel:'sections',
+    catAll:'All', catStrategy:'Strategy', catReporting:'Reporting',
+    catPerformance:'Performance', catOperations:'Operations', catMobile:'Mobile',
+    savedLabel:'Saved', justNow:'just now',
+    navCards:'Cards', navPreview:'Preview', navEdit:'Edit',
+    save:'Save', cancel:'Cancel',
+    livePreview:'Live Preview', previewZoomFit:'Fit',
+    saveAsTemplate:'Save as Template', myTemplates:'My Templates',
+    noUserTemplates:'No saved templates yet. Save the current card as a template.',
+    templateSaved:'Template saved!', templateName:'Template Name',
+    deleteTemplate:'Delete Template',
+    uploadFont:'Upload Font (.ttf/.otf/.woff)', customFonts:'Custom Fonts',
+    removeFont:'Remove', catMyTemplates:'My Templates',
+    duplicate:'Duplicate',
+    editTemplate:'Rename', updateTemplate:'Update with Current Card',
+    cardLogo:'Card Logo', logoPosition:'Logo Position', logoSize:'Logo Size (px)',
+    removeLogo:'Remove Logo', uploadLogoImg:'Upload Logo Image', noLogo:'Click to upload logo',
+    logoPosHeaderL:'↖ Header L', logoPosHeaderR:'↗ Header R',
+    logoPosBodyTR:'↗ Body TR', logoPosFootL:'↙ Footer L', logoPosFootR:'↘ Footer R',
+    controlPanel:'App Settings', settingsAppName:'App Name', settingsLogo:'App Logo Style',
+    settingsInitials:'Letter Initials', settingsUploadLogo:'Upload Image',
+    settingsReset:'Reset to Defaults', settingsCanvasBg:'Canvas Background',
+    bgDots:'Dots', bgNone:'None',
+  },
+  ar: {
+    appName:'استوديو البطاقة التنفيذية', langBtn:'EN',
+    templates:'⊞ القوالب', present:'▶ عرض',
+    newCard:'+ بطاقة جديدة', search:'بحث...', myCards:'بطاقاتي', noCards:'لا توجد بطاقات',
+    load:'تحميل', delete:'حذف',
+    content:'المحتوى', design:'التصميم', layout:'التخطيط', export:'التصدير',
+    cardIdentity:'هوية البطاقة', titleField:'العنوان *', subtitleField:'العنوان الفرعي',
+    catLabelField:'التصنيف', refCodeField:'رمز المرجع',
+    enterTitle:'أدخل عنواناً مقنعاً...', enterSubtitle:'عنوان فرعي اختياري',
+    enterCat:'مثال: إحاطة سياسات', enterRef:'مثال: م-١.١-٣',
+    contentSections:'أقسام المحتوى', addSection:'+ إضافة', sectionLabelPh:'عنوان القسم',
+    contentType:'نوع المحتوى', textMode:'نص', bulletsMode:'نقاط', tagsMode:'وسوم',
+    enterContent:'أدخل المحتوى...', addBullet:'+ إضافة نقطة', bulletPh:'نقطة',
+    addTagPh:'أضف وسماً...', add:'إضافة', pairNext:'عمودين مع التالي',
+    footer:'التذييل', institution:'الجهة', date:'التاريخ', badgeText:'نص الشارة',
+    institutionPh:'وزارة...', badgePh:'مثال: سري',
+    showInstitution:'إظهار الجهة', showDate:'إظهار التاريخ', showBadge:'إظهار الشارة',
+    kpiMetrics:'مؤشرات الأداء', kpiValue:'القيمة', kpiLabel:'التسمية', kpiChange:'التغيير', kpiTrend:'الاتجاه',
+    trendUp:'↑ صعود', trendDown:'↓ هبوط', trendNeutral:'→ ثابت',
+    themePresets:'إعدادات السمة', headerStyle:'تنسيق الرأس',
+    decorativeShape:'الشكل الزخرفي', shapeOpacity:'شفافية الشكل',
+    catLabelToggle:'التصنيف', refCodeToggle:'الرمز', titleSize:'حجم العنوان',
+    sizeM:'ص', sizeL:'ك', sizeXL:'ك+',
+    colors:'الألوان', headerBg:'خلفية الرأس', headerText:'نص الرأس', accentColor:'اللون المميز',
+    bodyBg:'خلفية الجسم', bodyText:'نص الجسم', tagBg:'خلفية الوسم',
+    typography:'الخطوط', fontFamily:'نوع الخط', titleWeight:'وزن العنوان',
+    bold:'عريض', black:'أسود', bodyLineHeight:'ارتفاع السطر',
+    sectionSpacing:'مسافة الأقسام (بكسل)', rtlLayout:'تخطيط من اليمين',
+    cardAppearance:'مظهر البطاقة', cornerRadius:'استدارة الزوايا',
+    cardShadow:'ظل البطاقة', shadowNone:'بلا', shadowLow:'خفيف', shadowMed:'متوسط', shadowHigh:'قوي',
+    bgPattern:'نمط الخلفية', patNone:'بلا', patDots:'نقاط', patGrid:'شبكة', patLines:'خطوط',
+    sectionLabelStyle:'تنسيق العناوين', lblPlain:'عادي', lblBadge:'شارة', lblPill:'دائري', lblLine:'خط',
+    cardBorder:'حدود البطاقة', borderWidth:'السُمك', borderColor:'اللون',
+    cardOrientation:'اتجاه البطاقة', spacingPreset:'إعداد التباعد',
+    compact:'مضغوط', balanced:'متوازن', airy:'مريح',
+    orientPortrait:'أ٤ عمودي', orientLandscape:'أ٤ أفقي', orient169:'عريض ١٦:٩',
+    orientSquare:'مربع ١:١', orientMobile:'قصة جوال',
+    previewLabel:'معاينة', pngExport:'تصدير PNG', scaleLabel:'الحجم',
+    pdfExport:'تصدير PDF', quickActions:'إجراءات سريعة',
+    exportPNG:'تصدير PNG', exportPDF:'تصدير PDF',
+    copyClipboard:'نسخ إلى الحافظة', copied:'تم النسخ!', exporting:'جارٍ التصدير…',
+    chooseTemplate:'اختر قالباً',
+    templateSubtitle:'اختر قالباً للبدء بمحتوى جاهز.',
+    searchTemplates:'ابحث عن قالب...', useTemplate:'استخدم ←', sectionsLabel:'أقسام',
+    catAll:'الكل', catStrategy:'الاستراتيجية', catReporting:'التقارير',
+    catPerformance:'الأداء', catOperations:'العمليات', catMobile:'جوال',
+    savedLabel:'محفوظ', justNow:'الآن',
+    navCards:'البطاقات', navPreview:'العرض', navEdit:'التحرير',
+    save:'حفظ', cancel:'إلغاء',
+    livePreview:'معاينة مباشرة', previewZoomFit:'ملاءمة',
+    saveAsTemplate:'حفظ كقالب', myTemplates:'قوالبي',
+    noUserTemplates:'لا توجد قوالب محفوظة. احفظ البطاقة الحالية كقالب.',
+    templateSaved:'تم حفظ القالب!', templateName:'اسم القالب',
+    deleteTemplate:'حذف القالب',
+    uploadFont:'رفع خط (.ttf/.otf/.woff)', customFonts:'خطوط مخصصة',
+    removeFont:'حذف', catMyTemplates:'قوالبي',
+    duplicate:'تكرار',
+    editTemplate:'إعادة تسمية', updateTemplate:'تحديث بالبطاقة الحالية',
+    cardLogo:'شعار البطاقة', logoPosition:'موضع الشعار', logoSize:'حجم الشعار (بكسل)',
+    removeLogo:'حذف الشعار', uploadLogoImg:'رفع صورة الشعار', noLogo:'انقر لرفع شعار',
+    logoPosHeaderL:'↖ رأس يسار', logoPosHeaderR:'↗ رأس يمين',
+    logoPosBodyTR:'↗ جسم يمين', logoPosFootL:'↙ تذييل يسار', logoPosFootR:'↘ تذييل يمين',
+    controlPanel:'إعدادات التطبيق', settingsAppName:'اسم التطبيق', settingsLogo:'نمط الشعار',
+    settingsInitials:'أحرف أولى', settingsUploadLogo:'رفع صورة',
+    settingsReset:'إعادة الضبط', settingsCanvasBg:'خلفية اللوحة',
+    bgDots:'نقاط', bgNone:'بلا',
+  }
+};
+
+// ─── THEMES ───────────────────────────────────────────────────────────────────
 const THEMES = {
-  'policy-green':    { id:'policy-green',    name:'Policy Green',    headerBg:'#1B5E20', headerText:'#fff', accent:'#4CAF50', bodyBg:'#fff', bodyText:'#1A1A2E', chipBg:'#F0F7F0', chipText:'#2E7D32', shape:'blob',     preview:'linear-gradient(135deg,#1B5E20,#43A047)' },
-  'executive-navy':  { id:'executive-navy',  name:'Executive Navy',  headerBg:'#0D2B5C', headerText:'#fff', accent:'#3D7ABF', bodyBg:'#fff', bodyText:'#1A1A2E', chipBg:'#EEF2F8', chipText:'#1A4A8A', shape:'wave',     preview:'linear-gradient(135deg,#0D2B5C,#2557A7)' },
-  'government-white':{ id:'government-white',name:'Gov. White',      headerBg:'#F0F4FA', headerText:'#1A1A2E', accent:'#0D2B5C', bodyBg:'#fff', bodyText:'#1A1A2E', chipBg:'#F0F2F5', chipText:'#374151', shape:'none',     preview:'linear-gradient(135deg,#E8EBF0,#F5F7FA)' },
-  'royal-gold':      { id:'royal-gold',      name:'Royal Gold',      headerBg:'#6B4C1A', headerText:'#fff', accent:'#C8952A', bodyBg:'#FFFDF7', bodyText:'#2D1F00', chipBg:'#FFF8E1', chipText:'#7B5C1D', shape:'arch',     preview:'linear-gradient(135deg,#6B4C1A,#C8952A)' },
-  'civic-slate':     { id:'civic-slate',     name:'Civic Slate',     headerBg:'#2D3748', headerText:'#fff', accent:'#4A6FA5', bodyBg:'#fff', bodyText:'#1A202C', chipBg:'#F7FAFC', chipText:'#4A5568', shape:'triangle',  preview:'linear-gradient(135deg,#2D3748,#4A5568)' },
+  'policy-green':    { id:'policy-green',    name:'Policy Green',    headerBg:'#1B5E20', headerText:'#fff', accent:'#4CAF50', bodyBg:'#fff', bodyText:'#1A1A2E', chipBg:'#F0F7F0', chipText:'#2E7D32', shape:'blob',    preview:'linear-gradient(135deg,#1B5E20,#43A047)' },
+  'executive-navy':  { id:'executive-navy',  name:'Executive Navy',  headerBg:'#0D2B5C', headerText:'#fff', accent:'#3D7ABF', bodyBg:'#fff', bodyText:'#1A1A2E', chipBg:'#EEF2F8', chipText:'#1A4A8A', shape:'wave',    preview:'linear-gradient(135deg,#0D2B5C,#2557A7)' },
+  'government-white':{ id:'government-white',name:'Gov. White',      headerBg:'#F0F4FA', headerText:'#1A1A2E', accent:'#0D2B5C', bodyBg:'#fff', bodyText:'#1A1A2E', chipBg:'#F0F2F5', chipText:'#374151', shape:'none',    preview:'linear-gradient(135deg,#E8EBF0,#F5F7FA)' },
+  'royal-gold':      { id:'royal-gold',      name:'Royal Gold',      headerBg:'#6B4C1A', headerText:'#fff', accent:'#C8952A', bodyBg:'#FFFDF7', bodyText:'#2D1F00', chipBg:'#FFF8E1', chipText:'#7B5C1D', shape:'arch',    preview:'linear-gradient(135deg,#6B4C1A,#C8952A)' },
+  'civic-slate':     { id:'civic-slate',     name:'Civic Slate',     headerBg:'#2D3748', headerText:'#fff', accent:'#4A6FA5', bodyBg:'#fff', bodyText:'#1A202C', chipBg:'#F7FAFC', chipText:'#4A5568', shape:'triangle', preview:'linear-gradient(135deg,#2D3748,#4A5568)' },
   'warm-peach':      { id:'warm-peach',      name:'Warm Peach',      headerBg:'linear-gradient(135deg,#E8603C,#F59A3A)', headerText:'#fff', accent:'#E8603C', bodyBg:'#fff', bodyText:'#2D1600', chipBg:'#FFF3ED', chipText:'#C04A2A', shape:'blob',  preview:'linear-gradient(135deg,#E8603C,#F59A3A)' },
   'lavender-mist':   { id:'lavender-mist',   name:'Lavender Mist',   headerBg:'linear-gradient(135deg,#7B68EE,#6BAED6)', headerText:'#fff', accent:'#7B68EE', bodyBg:'#fff', bodyText:'#1A1A2E', chipBg:'#F0EEFF', chipText:'#5A4ACA', shape:'wave',  preview:'linear-gradient(135deg,#7B68EE,#6BAED6)' },
   'emerald-mint':    { id:'emerald-mint',    name:'Emerald Mint',    headerBg:'linear-gradient(135deg,#00695C,#26A69A)', headerText:'#fff', accent:'#00796B', bodyBg:'#F7FFFE', bodyText:'#1A2E2A', chipBg:'#E0F2F1', chipText:'#00695C', shape:'arch',  preview:'linear-gradient(135deg,#00695C,#26A69A)' },
 };
 
+// ─── TEMPLATES ────────────────────────────────────────────────────────────────
 const TEMPLATES = [
-  { id:'executive-summary',  name:'Executive Summary',   cat:'Reporting', desc:'High-level summary for senior decision-makers',          grad:'linear-gradient(135deg,#1565C0,#42A5F5)', theme:'executive-navy',  catLabel:'EXECUTIVE SUMMARY',    refCode:'ES-Q2-25',  title:'Q2 2025 Executive Summary',                    sections:[{id:'s1',label:'OVERVIEW',mode:'paragraph',content:'Strong performance across all strategic pillars during Q2 2025, achieving 94% of targets.',visible:true,twoLeft:false,bullets:[],chips:[]},{id:'s2',label:'KEY HIGHLIGHTS',mode:'bullets',content:'',visible:true,twoLeft:false,bullets:['Revenue grew 18% YoY, exceeding projections by $4.2M','Customer satisfaction reached 4.7/5.0','Two strategic partnerships signed'],chips:[]},{id:'s3',label:'DECISIONS REQUIRED',mode:'paragraph',content:'Board approval requested for the Q3 capital allocation plan totaling $28M and expansion into two new regional markets.',visible:true,twoLeft:false,bullets:[],chips:[]},{id:'s4',label:'NEXT STEPS',mode:'bullets',content:'',visible:true,twoLeft:false,bullets:['Finalize Q3 operational budgets by July 15','Launch Phase 2 of digital roadmap','Review and approve partnership terms'],chips:[]}],footer:{institution:'Office of the CEO',date:'6 March 2026',badge:'CONFIDENTIAL',showInst:true,showDate:true,showBadge:true},kpis:[] },
-  { id:'kpi-dashboard',      name:'KPI Dashboard',       cat:'Performance', desc:'Visual performance metrics and KPI tracking',           grad:'linear-gradient(135deg,#2E7D32,#66BB6A)', theme:'policy-green',   catLabel:'PERFORMANCE DASHBOARD', refCode:'KPI-Q2-25', title:'Performance Dashboard — Q2 2025',               sections:[{id:'s1',label:'PERIOD',mode:'paragraph',content:'April — June 2025 | Fiscal Year Q2',visible:true,twoLeft:false,bullets:[],chips:[]},{id:'s2',label:'COMMENTARY',mode:'paragraph',content:'Performance remains strong across financial and operational metrics. Customer satisfaction improved significantly.',visible:true,twoLeft:false,bullets:[],chips:[]}],footer:{institution:'Strategy & Performance Office',date:'6 March 2026',badge:'INTERNAL',showInst:true,showDate:true,showBadge:false},kpis:[{id:'k1',value:'94%',label:'Goal Achievement',trend:'up',change:'+3%'},{id:'k2',value:'$48.2M',label:'Revenue',trend:'up',change:'+18%'},{id:'k3',value:'4.7/5',label:'Satisfaction',trend:'up',change:'+0.3'},{id:'k4',value:'1,240',label:'New Clients',trend:'up',change:'+22%'},{id:'k5',value:'99.8%',label:'Uptime',trend:'neutral',change:'—'},{id:'k6',value:'14 days',label:'Delivery Time',trend:'down',change:'-3d'}] },
-  { id:'policy-brief',       name:'Policy Brief',        cat:'Strategy',  desc:'Structured policy analysis and recommendations',          grad:'linear-gradient(135deg,#1B5E20,#4CAF50)', theme:'policy-green',   catLabel:'NATIONAL URBAN POLICY', refCode:'PA-1.1-3',  title:'National Urban Policy Framework 2025',          sections:[{id:'s1',label:'RATIONALE',mode:'paragraph',content:'Rapid urbanization strains existing infrastructure. By 2030, over 68% of the population will reside in urban centers, requiring proactive, integrated policy.',visible:true,twoLeft:false,bullets:[],chips:[]},{id:'s2',label:'OBJECTIVE',mode:'paragraph',content:'Establish a cohesive national framework guiding urban development across all municipalities, ensuring equitable access and sustainable growth through 2035.',visible:true,twoLeft:true,bullets:[],chips:[]},{id:'s3',label:'LEAD ENTITY',mode:'paragraph',content:'Ministry of Urban Planning & Infrastructure in coordination with municipal authorities.',visible:true,twoLeft:false,bullets:[],chips:[]},{id:'s4',label:'TIMELINE',mode:'paragraph',content:'Phase 1: Q3 2025–Q1 2026\nPhase 2: Q2 2026–Q4 2027\nPhase 3: Q1 2028 onwards',visible:true,twoLeft:true,bullets:[],chips:[]},{id:'s5',label:'ALIGNMENT',mode:'chips',content:'',visible:true,twoLeft:false,bullets:[],chips:['Vision 2030','SDGs','National Infrastructure Plan','Green Economy','Smart City Framework']}],footer:{institution:'Ministry of Planning',date:'6 March 2026',badge:'OFFICIAL',showInst:true,showDate:true,showBadge:true},kpis:[] },
-  { id:'strategic-objective', name:'Strategic Objective', cat:'Strategy',  desc:'Define and communicate strategic priorities',            grad:'linear-gradient(135deg,#4A148C,#AB47BC)', theme:'civic-slate',    catLabel:'STRATEGIC OBJECTIVE',   refCode:'SO-DT-01',  title:'Digital Transformation Strategic Objective 2025–2028', sections:[{id:'s1',label:'VISION',mode:'paragraph',content:'To become a fully digitally-enabled organization by 2028, delivering seamless, data-driven services that exceed stakeholder expectations.',visible:true,twoLeft:false,bullets:[],chips:[]},{id:'s2',label:'STRATEGIC PRIORITY',mode:'paragraph',content:'Technology & Innovation — Priority 1 of 5 in the Corporate Strategy Framework 2025–2030.',visible:true,twoLeft:true,bullets:[],chips:[]},{id:'s3',label:'SUCCESS METRICS',mode:'bullets',content:'',visible:true,twoLeft:false,bullets:['100% of core processes digitized by 2027','Digital revenue share reaches 40% by 2028','Employee digital skills score >85%'],chips:[]},{id:'s4',label:'ALIGNMENT',mode:'chips',content:'',visible:true,twoLeft:false,bullets:[],chips:['Innovation Pillar','Efficiency Goal','Customer Experience','Data Strategy','ESG Framework']}],footer:{institution:'Office of the CEO',date:'6 March 2026',badge:'RESTRICTED',showInst:true,showDate:true,showBadge:true},kpis:[] },
-  { id:'initiative-overview', name:'Initiative Overview', cat:'Operations', desc:'Summarize project scope and implementation plan',        grad:'linear-gradient(135deg,#E65100,#FFA726)', theme:'warm-peach',     catLabel:'INITIATIVE OVERVIEW',   refCode:'INI-SC-02', title:'Smart City Infrastructure Initiative',           sections:[{id:'s1',label:'PROBLEM STATEMENT',mode:'paragraph',content:'Current municipal infrastructure lacks real-time monitoring, resulting in reactive maintenance and inefficient resource allocation.',visible:true,twoLeft:false,bullets:[],chips:[]},{id:'s2',label:'PROPOSED SOLUTION',mode:'paragraph',content:'Deploy an integrated IoT sensor network across 250 km² covering traffic, utilities, environmental monitoring, and emergency services.',visible:true,twoLeft:false,bullets:[],chips:[]},{id:'s3',label:'KEY BENEFITS',mode:'bullets',content:'',visible:true,twoLeft:false,bullets:['35% reduction in maintenance costs','Real-time visibility across all city systems','20% improvement in emergency response times','Annual energy savings of $8.4M'],chips:[]}],footer:{institution:'Smart City Division',date:'6 March 2026',badge:'OFFICIAL',showInst:true,showDate:true,showBadge:false},kpis:[] },
-  { id:'mission-statement',  name:'Mission Statement',   cat:'Strategy',  desc:'Articulate organizational purpose and values',           grad:'linear-gradient(135deg,#7B68EE,#6BAED6)', theme:'lavender-mist',  catLabel:'MISSION & VALUES',      refCode:'MS-2025',   title:'Organizational Mission & Values',               sections:[{id:'s1',label:'MISSION',mode:'paragraph',content:'To empower communities through innovative public services that are accessible, efficient, and human-centered — creating lasting value for every citizen.',visible:true,twoLeft:false,bullets:[],chips:[]},{id:'s2',label:'VISION',mode:'paragraph',content:'A leading national institution recognized for excellence in governance, trusted by citizens and admired by peers worldwide.',visible:true,twoLeft:false,bullets:[],chips:[]},{id:'s3',label:'CORE VALUES',mode:'chips',content:'',visible:true,twoLeft:false,bullets:[],chips:['Integrity','Excellence','Accountability','Innovation','Inclusion','Transparency']},{id:'s4',label:'STRATEGIC PILLARS',mode:'bullets',content:'',visible:true,twoLeft:false,bullets:['People First: Invest in talent','Digital Excellence: Lead with technology','Service Quality: Exceed expectations','Sustainable Impact: Long-term thinking'],chips:[]}],footer:{institution:'Executive Leadership',date:'6 March 2026',badge:'PUBLIC',showInst:true,showDate:true,showBadge:false},kpis:[] },
-  { id:'evidence-findings',  name:'Evidence & Findings', cat:'Reporting', desc:'Research findings and evidence-based recommendations',    grad:'linear-gradient(135deg,#00695C,#26A69A)', theme:'emerald-mint',   catLabel:'EVIDENCE & FINDINGS',   refCode:'EF-HA-25',  title:'Healthcare Access Study — Key Findings 2025',   sections:[{id:'s1',label:'CONTEXT',mode:'paragraph',content:'24-month longitudinal study examining healthcare access patterns across 12 regions, covering 148,000 participant observations.',visible:true,twoLeft:false,bullets:[],chips:[]},{id:'s2',label:'KEY FINDINGS',mode:'bullets',content:'',visible:true,twoLeft:false,bullets:['Access disparities of up to 42% between urban and rural populations','68% of low-income households cite cost as primary barrier','Telehealth adoption increased access by 23%'],chips:[]},{id:'s3',label:'RECOMMENDATIONS',mode:'bullets',content:'',visible:true,twoLeft:false,bullets:['Expand mobile health clinic program to 8 new regions','Subsidize telehealth infrastructure in underserved areas','Implement sliding-scale fee model nationally'],chips:[]}],footer:{institution:'Health Policy Research Institute',date:'6 March 2026',badge:'OFFICIAL',showInst:true,showDate:true,showBadge:true},kpis:[] },
-  { id:'decision-request',   name:'Decision Request',    cat:'Operations', desc:'Structured request for leadership decision',             grad:'linear-gradient(135deg,#B71C1C,#EF5350)', theme:'executive-navy', catLabel:'DECISION REQUEST',      refCode:'DR-CAPEX-47',title:'Capital Expenditure Approval Request',           sections:[{id:'s1',label:'BACKGROUND',mode:'paragraph',content:'Phase 2 of the Infrastructure Modernization Program completed 8 weeks ahead of schedule and $2.1M under budget.',visible:true,twoLeft:false,bullets:[],chips:[]},{id:'s2',label:'DECISION REQUIRED',mode:'paragraph',content:'Approval of $34.8M capital expenditure for Phase 3, inclusive of contingency reserve, to commence Q3 2025.',visible:true,twoLeft:true,bullets:[],chips:[]},{id:'s3',label:'DEADLINE',mode:'paragraph',content:'Decision required by June 30, 2025 to ensure vendor contracts can be executed within the procurement window.',visible:true,twoLeft:false,bullets:[],chips:[]},{id:'s4',label:'RECOMMENDATION',mode:'paragraph',content:'Full Phase 3 (Option A) is recommended. Deferral risks are material and the financing terms are favorable.',visible:true,twoLeft:false,bullets:[],chips:[]},{id:'s5',label:'KEY RISKS',mode:'chips',content:'',visible:true,twoLeft:false,bullets:[],chips:['Vendor capacity constraints','Regulatory approvals timeline','Currency exposure','Talent availability']}],footer:{institution:'Chief Operating Officer',date:'6 March 2026',badge:'BOARD CONFIDENTIAL',showInst:true,showDate:true,showBadge:true},kpis:[] },
-  { id:'progress-report',    name:'Progress Report',     cat:'Reporting', desc:'Project status update and milestone tracking',            grad:'linear-gradient(135deg,#E65100,#FFCA28)', theme:'royal-gold',     catLabel:'PROGRESS REPORT',       refCode:'PR-NRE-06', title:'National Railway Expansion — Progress Report',  sections:[{id:'s1',label:'STATUS',mode:'paragraph',content:'ON TRACK — 61% completion vs target of 58%. Schedule Green ✓ | Budget Green ✓ | Scope Green ✓ | Risk Amber ⚠',visible:true,twoLeft:false,bullets:[],chips:[]},{id:'s2',label:'COMPLETED MILESTONES',mode:'bullets',content:'',visible:true,twoLeft:false,bullets:['Foundation works for Stations 4–8 completed','47 km of track laid (Segment B)','Signaling system procurement finalized'],chips:[]},{id:'s3',label:'IN PROGRESS',mode:'bullets',content:'',visible:true,twoLeft:false,bullets:['Station superstructure construction (Stations 4–6)','Track laying — Segment C (62% complete)','Power supply infrastructure installation'],chips:[]},{id:'s4',label:'ISSUES & RISKS',mode:'chips',content:'',visible:true,twoLeft:false,bullets:[],chips:['Steel supply delay (mitigated)','Permit pending for bridge','Weather risk in northern corridor']}],footer:{institution:'Project Management Office',date:'6 March 2026',badge:'OFFICIAL',showInst:true,showDate:true,showBadge:false},kpis:[] },
-  { id:'meeting-agenda',     name:'Meeting Agenda',      cat:'Operations', desc:'Structured meeting agenda and action items',             grad:'linear-gradient(135deg,#1A237E,#5C6BC0)', theme:'executive-navy', catLabel:'MEETING AGENDA',        refCode:'MTG-BSC-Q3', title:'Board Strategy Committee Meeting',              sections:[{id:'s1',label:'MEETING DETAILS',mode:'paragraph',content:'Date: July 15, 2025 | 09:00–12:00\nVenue: Boardroom A, HQ Tower, Level 34\nChair: CEO | Secretary: Chief of Staff',visible:true,twoLeft:false,bullets:[],chips:[]},{id:'s2',label:'ATTENDEES',mode:'chips',content:'',visible:true,twoLeft:false,bullets:[],chips:['CEO','CFO','COO','CHRO','CTO','CSO','Board Chair']},{id:'s3',label:'AGENDA ITEMS',mode:'bullets',content:'',visible:true,twoLeft:false,bullets:['09:00 — Welcome & Apologies (5 min)','09:05 — Q2 Performance Review (30 min)','09:35 — Strategy Update (40 min)','10:30 — Digital Transformation Approval (25 min)','10:55 — Risk Register Review (20 min)'],chips:[]},{id:'s4',label:'DECISIONS REQUIRED',mode:'bullets',content:'',visible:true,twoLeft:false,bullets:['Approve Q3 capital allocation — $28M','Endorse Digital Transformation Phase 3','Ratify updated Risk Management Framework'],chips:[]}],footer:{institution:'Office of the Board Secretary',date:'6 March 2026',badge:'BOARD CONFIDENTIAL',showInst:true,showDate:true,showBadge:true},kpis:[] },
+  { id:'executive-summary',  name:'Executive Summary',   cat:'Reporting', desc:'High-level summary for senior decision-makers',         grad:'linear-gradient(135deg,#1565C0,#42A5F5)', theme:'executive-navy',  catLabel:'EXECUTIVE SUMMARY',    refCode:'ES-Q2-25',   title:'Q2 2025 Executive Summary',                     sections:[{id:'s1',label:'OVERVIEW',mode:'paragraph',content:'Strong performance across all strategic pillars during Q2 2025, achieving 94% of targets.',visible:true,twoLeft:false,bullets:[],chips:[]},{id:'s2',label:'KEY HIGHLIGHTS',mode:'bullets',content:'',visible:true,twoLeft:false,bullets:['Revenue grew 18% YoY, exceeding projections by $4.2M','Customer satisfaction reached 4.7/5.0','Two strategic partnerships signed'],chips:[]},{id:'s3',label:'DECISIONS REQUIRED',mode:'paragraph',content:'Board approval requested for the Q3 capital allocation plan totaling $28M and expansion into two new regional markets.',visible:true,twoLeft:false,bullets:[],chips:[]},{id:'s4',label:'NEXT STEPS',mode:'bullets',content:'',visible:true,twoLeft:false,bullets:['Finalize Q3 operational budgets by July 15','Launch Phase 2 of digital roadmap','Review and approve partnership terms'],chips:[]}],footer:{institution:'Office of the CEO',date:'6 March 2026',badge:'CONFIDENTIAL',showInst:true,showDate:true,showBadge:true},kpis:[] },
+  { id:'kpi-dashboard',      name:'KPI Dashboard',       cat:'Performance', desc:'Visual performance metrics and KPI tracking',          grad:'linear-gradient(135deg,#2E7D32,#66BB6A)', theme:'policy-green',   catLabel:'PERFORMANCE DASHBOARD', refCode:'KPI-Q2-25',  title:'Performance Dashboard — Q2 2025',                sections:[{id:'s1',label:'PERIOD',mode:'paragraph',content:'April — June 2025 | Fiscal Year Q2',visible:true,twoLeft:false,bullets:[],chips:[]},{id:'s2',label:'COMMENTARY',mode:'paragraph',content:'Performance remains strong across financial and operational metrics. Customer satisfaction improved significantly.',visible:true,twoLeft:false,bullets:[],chips:[]}],footer:{institution:'Strategy & Performance Office',date:'6 March 2026',badge:'INTERNAL',showInst:true,showDate:true,showBadge:false},kpis:[{id:'k1',value:'94%',label:'Goal Achievement',trend:'up',change:'+3%'},{id:'k2',value:'$48.2M',label:'Revenue',trend:'up',change:'+18%'},{id:'k3',value:'4.7/5',label:'Satisfaction',trend:'up',change:'+0.3'},{id:'k4',value:'1,240',label:'New Clients',trend:'up',change:'+22%'},{id:'k5',value:'99.8%',label:'Uptime',trend:'neutral',change:'—'},{id:'k6',value:'14 days',label:'Delivery Time',trend:'down',change:'-3d'}] },
+  { id:'policy-brief',       name:'Policy Brief',        cat:'Strategy',  desc:'Structured policy analysis and recommendations',         grad:'linear-gradient(135deg,#1B5E20,#4CAF50)', theme:'policy-green',   catLabel:'NATIONAL URBAN POLICY', refCode:'PA-1.1-3',   title:'National Urban Policy Framework 2025',           sections:[{id:'s1',label:'RATIONALE',mode:'paragraph',content:'Rapid urbanization strains existing infrastructure. By 2030, over 68% of the population will reside in urban centers, requiring proactive, integrated policy.',visible:true,twoLeft:false,bullets:[],chips:[]},{id:'s2',label:'OBJECTIVE',mode:'paragraph',content:'Establish a cohesive national framework guiding urban development across all municipalities, ensuring equitable access and sustainable growth through 2035.',visible:true,twoLeft:true,bullets:[],chips:[]},{id:'s3',label:'LEAD ENTITY',mode:'paragraph',content:'Ministry of Urban Planning & Infrastructure in coordination with municipal authorities.',visible:true,twoLeft:false,bullets:[],chips:[]},{id:'s4',label:'TIMELINE',mode:'paragraph',content:'Phase 1: Q3 2025–Q1 2026\nPhase 2: Q2 2026–Q4 2027\nPhase 3: Q1 2028 onwards',visible:true,twoLeft:true,bullets:[],chips:[]},{id:'s5',label:'ALIGNMENT',mode:'chips',content:'',visible:true,twoLeft:false,bullets:[],chips:['Vision 2030','SDGs','National Infrastructure Plan','Green Economy','Smart City Framework']}],footer:{institution:'Ministry of Planning',date:'6 March 2026',badge:'OFFICIAL',showInst:true,showDate:true,showBadge:true},kpis:[] },
+  { id:'strategic-objective', name:'Strategic Objective', cat:'Strategy',  desc:'Define and communicate strategic priorities',           grad:'linear-gradient(135deg,#4A148C,#AB47BC)', theme:'civic-slate',    catLabel:'STRATEGIC OBJECTIVE',   refCode:'SO-DT-01',   title:'Digital Transformation Strategic Objective 2025–2028', sections:[{id:'s1',label:'VISION',mode:'paragraph',content:'To become a fully digitally-enabled organization by 2028, delivering seamless, data-driven services that exceed stakeholder expectations.',visible:true,twoLeft:false,bullets:[],chips:[]},{id:'s2',label:'STRATEGIC PRIORITY',mode:'paragraph',content:'Technology & Innovation — Priority 1 of 5 in the Corporate Strategy Framework 2025–2030.',visible:true,twoLeft:true,bullets:[],chips:[]},{id:'s3',label:'SUCCESS METRICS',mode:'bullets',content:'',visible:true,twoLeft:false,bullets:['100% of core processes digitized by 2027','Digital revenue share reaches 40% by 2028','Employee digital skills score >85%'],chips:[]},{id:'s4',label:'ALIGNMENT',mode:'chips',content:'',visible:true,twoLeft:false,bullets:[],chips:['Innovation Pillar','Efficiency Goal','Customer Experience','Data Strategy','ESG Framework']}],footer:{institution:'Office of the CEO',date:'6 March 2026',badge:'RESTRICTED',showInst:true,showDate:true,showBadge:true},kpis:[] },
+  { id:'initiative-overview', name:'Initiative Overview', cat:'Operations', desc:'Summarize project scope and implementation plan',       grad:'linear-gradient(135deg,#E65100,#FFA726)', theme:'warm-peach',     catLabel:'INITIATIVE OVERVIEW',   refCode:'INI-SC-02',  title:'Smart City Infrastructure Initiative',            sections:[{id:'s1',label:'PROBLEM STATEMENT',mode:'paragraph',content:'Current municipal infrastructure lacks real-time monitoring, resulting in reactive maintenance and inefficient resource allocation.',visible:true,twoLeft:false,bullets:[],chips:[]},{id:'s2',label:'PROPOSED SOLUTION',mode:'paragraph',content:'Deploy an integrated IoT sensor network across 250 km² covering traffic, utilities, environmental monitoring, and emergency services.',visible:true,twoLeft:false,bullets:[],chips:[]},{id:'s3',label:'KEY BENEFITS',mode:'bullets',content:'',visible:true,twoLeft:false,bullets:['35% reduction in maintenance costs','Real-time visibility across all city systems','20% improvement in emergency response times','Annual energy savings of $8.4M'],chips:[]}],footer:{institution:'Smart City Division',date:'6 March 2026',badge:'OFFICIAL',showInst:true,showDate:true,showBadge:false},kpis:[] },
+  { id:'mission-statement',  name:'Mission Statement',   cat:'Strategy',  desc:'Articulate organizational purpose and values',          grad:'linear-gradient(135deg,#7B68EE,#6BAED6)', theme:'lavender-mist',  catLabel:'MISSION & VALUES',      refCode:'MS-2025',    title:'Organizational Mission & Values',                sections:[{id:'s1',label:'MISSION',mode:'paragraph',content:'To empower communities through innovative public services that are accessible, efficient, and human-centered — creating lasting value for every citizen.',visible:true,twoLeft:false,bullets:[],chips:[]},{id:'s2',label:'VISION',mode:'paragraph',content:'A leading national institution recognized for excellence in governance, trusted by citizens and admired by peers worldwide.',visible:true,twoLeft:false,bullets:[],chips:[]},{id:'s3',label:'CORE VALUES',mode:'chips',content:'',visible:true,twoLeft:false,bullets:[],chips:['Integrity','Excellence','Accountability','Innovation','Inclusion','Transparency']},{id:'s4',label:'STRATEGIC PILLARS',mode:'bullets',content:'',visible:true,twoLeft:false,bullets:['People First: Invest in talent','Digital Excellence: Lead with technology','Service Quality: Exceed expectations','Sustainable Impact: Long-term thinking'],chips:[]}],footer:{institution:'Executive Leadership',date:'6 March 2026',badge:'PUBLIC',showInst:true,showDate:true,showBadge:false},kpis:[] },
+  { id:'evidence-findings',  name:'Evidence & Findings', cat:'Reporting', desc:'Research findings and evidence-based recommendations',   grad:'linear-gradient(135deg,#00695C,#26A69A)', theme:'emerald-mint',   catLabel:'EVIDENCE & FINDINGS',   refCode:'EF-HA-25',   title:'Healthcare Access Study — Key Findings 2025',    sections:[{id:'s1',label:'CONTEXT',mode:'paragraph',content:'24-month longitudinal study examining healthcare access patterns across 12 regions, covering 148,000 participant observations.',visible:true,twoLeft:false,bullets:[],chips:[]},{id:'s2',label:'KEY FINDINGS',mode:'bullets',content:'',visible:true,twoLeft:false,bullets:['Access disparities of up to 42% between urban and rural populations','68% of low-income households cite cost as primary barrier','Telehealth adoption increased access by 23%'],chips:[]},{id:'s3',label:'RECOMMENDATIONS',mode:'bullets',content:'',visible:true,twoLeft:false,bullets:['Expand mobile health clinic program to 8 new regions','Subsidize telehealth infrastructure in underserved areas','Implement sliding-scale fee model nationally'],chips:[]}],footer:{institution:'Health Policy Research Institute',date:'6 March 2026',badge:'OFFICIAL',showInst:true,showDate:true,showBadge:true},kpis:[] },
+  { id:'decision-request',   name:'Decision Request',    cat:'Operations', desc:'Structured request for leadership decision',            grad:'linear-gradient(135deg,#B71C1C,#EF5350)', theme:'executive-navy', catLabel:'DECISION REQUEST',      refCode:'DR-CAPEX-47', title:'Capital Expenditure Approval Request',          sections:[{id:'s1',label:'BACKGROUND',mode:'paragraph',content:'Phase 2 of the Infrastructure Modernization Program completed 8 weeks ahead of schedule and $2.1M under budget.',visible:true,twoLeft:false,bullets:[],chips:[]},{id:'s2',label:'DECISION REQUIRED',mode:'paragraph',content:'Approval of $34.8M capital expenditure for Phase 3, inclusive of contingency reserve, to commence Q3 2025.',visible:true,twoLeft:true,bullets:[],chips:[]},{id:'s3',label:'DEADLINE',mode:'paragraph',content:'Decision required by June 30, 2025 to ensure vendor contracts can be executed within the procurement window.',visible:true,twoLeft:false,bullets:[],chips:[]},{id:'s4',label:'RECOMMENDATION',mode:'paragraph',content:'Full Phase 3 (Option A) is recommended. Deferral risks are material and the financing terms are favorable.',visible:true,twoLeft:false,bullets:[],chips:[]},{id:'s5',label:'KEY RISKS',mode:'chips',content:'',visible:true,twoLeft:false,bullets:[],chips:['Vendor capacity constraints','Regulatory approvals timeline','Currency exposure','Talent availability']}],footer:{institution:'Chief Operating Officer',date:'6 March 2026',badge:'BOARD CONFIDENTIAL',showInst:true,showDate:true,showBadge:true},kpis:[] },
+  { id:'progress-report',    name:'Progress Report',     cat:'Reporting', desc:'Project status update and milestone tracking',           grad:'linear-gradient(135deg,#E65100,#FFCA28)', theme:'royal-gold',     catLabel:'PROGRESS REPORT',       refCode:'PR-NRE-06',  title:'National Railway Expansion — Progress Report',   sections:[{id:'s1',label:'STATUS',mode:'paragraph',content:'ON TRACK — 61% completion vs target of 58%. Schedule Green ✓ | Budget Green ✓ | Scope Green ✓ | Risk Amber ⚠',visible:true,twoLeft:false,bullets:[],chips:[]},{id:'s2',label:'COMPLETED MILESTONES',mode:'bullets',content:'',visible:true,twoLeft:false,bullets:['Foundation works for Stations 4–8 completed','47 km of track laid (Segment B)','Signaling system procurement finalized'],chips:[]},{id:'s3',label:'IN PROGRESS',mode:'bullets',content:'',visible:true,twoLeft:false,bullets:['Station superstructure construction (Stations 4–6)','Track laying — Segment C (62% complete)','Power supply infrastructure installation'],chips:[]},{id:'s4',label:'ISSUES & RISKS',mode:'chips',content:'',visible:true,twoLeft:false,bullets:[],chips:['Steel supply delay (mitigated)','Permit pending for bridge','Weather risk in northern corridor']}],footer:{institution:'Project Management Office',date:'6 March 2026',badge:'OFFICIAL',showInst:true,showDate:true,showBadge:false},kpis:[] },
+  { id:'meeting-agenda',     name:'Meeting Agenda',      cat:'Operations', desc:'Structured meeting agenda and action items',            grad:'linear-gradient(135deg,#1A237E,#5C6BC0)', theme:'executive-navy', catLabel:'MEETING AGENDA',        refCode:'MTG-BSC-Q3', title:'Board Strategy Committee Meeting',               sections:[{id:'s1',label:'MEETING DETAILS',mode:'paragraph',content:'Date: July 15, 2025 | 09:00–12:00\nVenue: Boardroom A, HQ Tower, Level 34\nChair: CEO | Secretary: Chief of Staff',visible:true,twoLeft:false,bullets:[],chips:[]},{id:'s2',label:'ATTENDEES',mode:'chips',content:'',visible:true,twoLeft:false,bullets:[],chips:['CEO','CFO','COO','CHRO','CTO','CSO','Board Chair']},{id:'s3',label:'AGENDA ITEMS',mode:'bullets',content:'',visible:true,twoLeft:false,bullets:['09:00 — Welcome & Apologies (5 min)','09:05 — Q2 Performance Review (30 min)','09:35 — Strategy Update (40 min)','10:30 — Digital Transformation Approval (25 min)','10:55 — Risk Register Review (20 min)'],chips:[]},{id:'s4',label:'DECISIONS REQUIRED',mode:'bullets',content:'',visible:true,twoLeft:false,bullets:['Approve Q3 capital allocation — $28M','Endorse Digital Transformation Phase 3','Ratify updated Risk Management Framework'],chips:[]}],footer:{institution:'Office of the Board Secretary',date:'6 March 2026',badge:'BOARD CONFIDENTIAL',showInst:true,showDate:true,showBadge:true},kpis:[] },
+  { id:'mobile-brief', name:'Mobile Brief', cat:'Mobile', desc:'Compact card optimized for phone sharing and quick reference', grad:'linear-gradient(135deg,#4527A0,#7C4DFF)', theme:'civic-slate', defaultOrientation:'mobile-story', designOverrides:{titleSize:'medium',sectionSpacing:18}, catLabel:'MOBILE BRIEF', refCode:'MB-2025', title:'Quick Reference Card', sections:[{id:'s1',label:'SUMMARY',mode:'paragraph',content:'A concise summary of the most important information for quick reading on any device.',visible:true,twoLeft:false,bullets:[],chips:[]},{id:'s2',label:'KEY POINTS',mode:'bullets',content:'',visible:true,twoLeft:false,bullets:['First critical insight or finding','Second key action item or priority','Third follow-up or recommendation'],chips:[]},{id:'s3',label:'NEXT ACTION',mode:'paragraph',content:'Clear next step or decision required from the reader.',visible:true,twoLeft:false,bullets:[],chips:[]},{id:'s4',label:'TAGS',mode:'chips',content:'',visible:true,twoLeft:false,bullets:[],chips:['Priority','Action Required','Q2 2025']}],footer:{institution:'Team',date:'6 March 2026',badge:'OFFICIAL',showInst:true,showDate:true,showBadge:true},kpis:[] },
 ];
 
-const CARD_DIMS = { 'portrait-a4':{w:700,h:990}, 'landscape-a4':{w:990,h:700}, '16:9':{w:960,h:540}, 'square':{w:700,h:700} };
+const CARD_DIMS = {
+  'portrait-a4':{w:700,h:990}, 'landscape-a4':{w:990,h:700},
+  '16:9':{w:960,h:540}, 'square':{w:700,h:700}, 'mobile-story':{w:390,h:844}
+};
 
-// ─── STATE ───────────────────────────────────────────────────────────────────
+// ─── STATE INIT ───────────────────────────────────────────────────────────────
 const initCard = () => {
   const tpl = TEMPLATES.find(t=>t.id==='policy-brief');
-  return {
-    id: Math.random().toString(36).slice(2),
-    type: tpl.id,
-    title: tpl.title,
-    subtitle: 'Sustainable Cities & Infrastructure Development',
-    catLabel: tpl.catLabel,
-    refCode: tpl.refCode,
-    sections: tpl.sections.map(s=>({...s, id:Math.random().toString(36).slice(2)})),
-    footer: {...tpl.footer},
-    kpis: tpl.kpis.map(k=>({...k})),
-  };
+  return { id:Math.random().toString(36).slice(2), type:tpl.id, title:tpl.title, subtitle:'Sustainable Cities & Infrastructure Development', catLabel:tpl.catLabel, refCode:tpl.refCode, sections:tpl.sections.map(s=>({...s,id:Math.random().toString(36).slice(2)})), footer:{...tpl.footer}, kpis:[], logo:{url:null,position:'header-tr',size:40} };
 };
 
 const initDesign = () => {
   const t = THEMES['policy-green'];
-  return { theme:'policy-green', headerBg:t.headerBg, headerText:t.headerText, accent:t.accent, bodyBg:t.bodyBg, bodyText:t.bodyText, chipBg:t.chipBg, chipText:t.chipText, shape:'blob', shapeOpacity:0.18, showCatLabel:true, showRefCode:true, titleSize:'large', fontFamily:'Inter', titleWeight:700, lineHeight:1.7, letterSpacing:'0.15em', sectionSpacing:28, rtl:false, showFooter:true };
+  return { theme:'policy-green', headerBg:t.headerBg, headerText:t.headerText, accent:t.accent, bodyBg:t.bodyBg, bodyText:t.bodyText, chipBg:t.chipBg, chipText:t.chipText, shape:'blob', shapeOpacity:0.18, showCatLabel:true, showRefCode:true, titleSize:'large', fontFamily:'Inter', titleWeight:700, lineHeight:1.7, letterSpacing:'0.15em', sectionSpacing:28, rtl:false, showFooter:true, cornerRadius:18, shadowLevel:'medium', bgPattern:'none', sectionLabelStyle:'plain', cardBorderWidth:0, cardBorderColor:'#E5E7EB' };
 };
 
 const AppCtx = createContext(null);
-
 function useApp() { return useContext(AppCtx); }
 
-// ─── SHAPES ──────────────────────────────────────────────────────────────────
+// ─── SHAPES ───────────────────────────────────────────────────────────────────
 function Shape({shape, color='white', opacity=0.18}) {
-  const s = { position:'absolute', right:-50, top:-50, pointerEvents:'none', opacity };
-  if (shape==='blob') return (
-    <svg width={280} height={280} viewBox="0 0 300 300" style={s}>
-      <path d="M155 30 C220 10 290 50 285 120 C280 190 220 240 155 250 C90 260 20 210 15 140 C10 70 90 50 155 30Z" fill={color}/>
-    </svg>
-  );
-  if (shape==='wave') return (
-    <svg width={300} height={140} viewBox="0 0 320 140" style={{...s, top:'auto', bottom:0, right:-10}}>
-      <path d="M0 70 C60 35 100 105 160 70 C220 35 260 105 320 70 L320 140 L0 140Z" fill={color}/>
-      <path d="M0 95 C50 70 110 120 170 95 C230 70 270 120 320 95 L320 140 L0 140Z" fill={color} opacity={0.5}/>
-    </svg>
-  );
-  if (shape==='triangle') return (
-    <svg width={240} height={240} viewBox="0 0 240 240" style={s}>
-      <polygon points="240,0 240,240 0,240" fill={color}/>
-    </svg>
-  );
-  if (shape==='arch') return (
-    <svg width={260} height={260} viewBox="0 0 260 260" style={s}>
-      <path d="M130 0 C200 0 260 60 260 130 C260 200 200 260 130 260 L260 260 L260 0Z" fill={color}/>
-    </svg>
-  );
+  const s = {position:'absolute',right:-50,top:-50,pointerEvents:'none',opacity};
+  if (shape==='blob') return <svg width={280} height={280} viewBox="0 0 300 300" style={s}><path d="M155 30 C220 10 290 50 285 120 C280 190 220 240 155 250 C90 260 20 210 15 140 C10 70 90 50 155 30Z" fill={color}/></svg>;
+  if (shape==='wave') return <svg width={300} height={140} viewBox="0 0 320 140" style={{...s,top:'auto',bottom:0,right:-10}}><path d="M0 70 C60 35 100 105 160 70 C220 35 260 105 320 70 L320 140 L0 140Z" fill={color}/><path d="M0 95 C50 70 110 120 170 95 C230 70 270 120 320 95 L320 140 L0 140Z" fill={color} opacity={0.5}/></svg>;
+  if (shape==='triangle') return <svg width={240} height={240} viewBox="0 0 240 240" style={s}><polygon points="240,0 240,240 0,240" fill={color}/></svg>;
+  if (shape==='arch') return <svg width={260} height={260} viewBox="0 0 260 260" style={s}><path d="M130 0 C200 0 260 60 260 130 C260 200 200 260 130 260 L260 260 L260 0Z" fill={color}/></svg>;
   return null;
 }
 
-// ─── CARD PREVIEW ────────────────────────────────────────────────────────────
-function CardPreview({ card, design, orientation, forExport, cardRef }) {
+// ─── CARD PREVIEW ─────────────────────────────────────────────────────────────
+function CardPreview({ card, design, orientation, cardRef }) {
   const dims = CARD_DIMS[orientation] || CARD_DIMS['portrait-a4'];
   const d = design;
-  const fScale = d.fontFamily === 'Playfair Display' ? 1.05 : 1;
-  const titleFs = d.titleSize==='extra-large' ? 34 : d.titleSize==='medium' ? 24 : 30;
-  const px = 40, py = 40;
+  const titleFs = d.titleSize==='extra-large' ? 34 : d.titleSize==='medium' ? 22 : 28;
+  const cr = d.cornerRadius != null ? d.cornerRadius : 18;
+
+  const shadows = {none:'none', low:'0 4px 16px rgba(0,0,0,0.08)', medium:'0 24px 80px rgba(0,0,0,0.18)', high:'0 32px 100px rgba(0,0,0,0.30),0 8px 28px rgba(0,0,0,0.16)'};
+  const shadow = shadows[d.shadowLevel||'medium'] || shadows.medium;
+  const borderStr = (d.cardBorderWidth||0) > 0 ? `${d.cardBorderWidth}px solid ${d.cardBorderColor||'#E5E7EB'}` : 'none';
+
+  const patterns = {
+    none:{}, dots:{backgroundImage:`radial-gradient(circle,${d.accent}28 1.5px,transparent 1.5px)`,backgroundSize:'16px 16px'},
+    grid:{backgroundImage:`linear-gradient(${d.accent}20 1px,transparent 1px),linear-gradient(90deg,${d.accent}20 1px,transparent 1px)`,backgroundSize:'22px 22px'},
+    lines:{backgroundImage:`linear-gradient(${d.accent}16 1px,transparent 1px)`,backgroundSize:'100% 22px'},
+  };
+  const bodyPattern = patterns[d.bgPattern||'none'] || {};
+
+  const renderLabel = (sec) => {
+    if (!sec.label) return null;
+    const ls = d.sectionLabelStyle || 'plain';
+    if (ls==='badge') return <div style={{marginBottom:6}}><span style={{display:'inline-block',fontSize:9,fontWeight:700,letterSpacing:'0.1em',textTransform:'uppercase',color:'white',backgroundColor:d.accent,padding:'2px 8px',borderRadius:3}}>{sec.label}</span></div>;
+    if (ls==='pill')  return <div style={{marginBottom:6}}><span style={{display:'inline-block',fontSize:9,fontWeight:700,letterSpacing:'0.1em',textTransform:'uppercase',color:d.accent,backgroundColor:d.chipBg,padding:'3px 10px',borderRadius:20}}>{sec.label}</span></div>;
+    if (ls==='line')  return <div style={{fontSize:10,fontWeight:700,letterSpacing:d.letterSpacing,textTransform:'uppercase',color:d.accent,marginBottom:7,paddingBottom:4,borderBottom:`2px solid ${d.accent}`}}>{sec.label}</div>;
+    return <div style={{fontSize:10,fontWeight:600,letterSpacing:d.letterSpacing,textTransform:'uppercase',color:d.accent,marginBottom:5}}>{sec.label}</div>;
+  };
 
   const visible = card.sections.filter(s=>s.visible);
   const rows = [];
   let i = 0;
   while (i < visible.length) {
-    if (visible[i].twoLeft && visible[i+1]) { rows.push({two:true, left:visible[i], right:visible[i+1]}); i+=2; }
-    else { rows.push({two:false, sec:visible[i]}); i++; }
+    if (visible[i].twoLeft && visible[i+1]) { rows.push({two:true,left:visible[i],right:visible[i+1]}); i+=2; }
+    else { rows.push({two:false,sec:visible[i]}); i++; }
   }
 
   const renderSection = (sec) => (
     <div key={sec.id}>
-      {sec.label && <div style={{fontFamily:d.fontFamily+',system-ui', fontSize:10, fontWeight:600, letterSpacing:d.letterSpacing, textTransform:'uppercase', color:d.accent, marginBottom:5}}>{sec.label}</div>}
-      {sec.mode==='paragraph' && <div style={{fontFamily:d.fontFamily+',system-ui', fontSize:13, color:d.bodyText, lineHeight:d.lineHeight, whiteSpace:'pre-wrap'}}>{sec.content}</div>}
-      {sec.mode==='bullets' && <ul style={{margin:0, padding:0, listStyle:'none'}}>{sec.bullets.filter(b=>b).map((b,i)=>(
-        <li key={i} style={{display:'flex',alignItems:'flex-start',gap:8,marginBottom:4,fontFamily:d.fontFamily+',system-ui',fontSize:13,color:d.bodyText,lineHeight:d.lineHeight}}>
+      {renderLabel(sec)}
+      {sec.mode==='paragraph' && <div style={{fontFamily:d.fontFamily+',system-ui',fontSize:13,color:d.bodyText,lineHeight:d.lineHeight,whiteSpace:'pre-wrap'}}>{sec.content}</div>}
+      {sec.mode==='bullets' && <ul style={{margin:0,padding:0,listStyle:'none'}}>{sec.bullets.filter(b=>b).map((b,bi)=>(
+        <li key={bi} style={{display:'flex',alignItems:'flex-start',gap:8,marginBottom:4,fontFamily:d.fontFamily+',system-ui',fontSize:13,color:d.bodyText,lineHeight:d.lineHeight}}>
           <span style={{width:5,height:5,borderRadius:'50%',backgroundColor:d.accent,marginTop:Math.round(d.lineHeight*13*0.42),flexShrink:0}}/>
           {b}
         </li>
       ))}</ul>}
-      {sec.mode==='chips' && <div style={{display:'flex',flexWrap:'wrap',gap:6}}>{sec.chips.filter(c=>c).map((c,i)=>(
-        <span key={i} style={{backgroundColor:d.chipBg,color:d.chipText,fontSize:11,fontWeight:500,padding:'3px 10px',borderRadius:6,fontFamily:d.fontFamily+',system-ui'}}>{c}</span>
+      {sec.mode==='chips' && <div style={{display:'flex',flexWrap:'wrap',gap:6}}>{sec.chips.filter(c=>c).map((c,ci)=>(
+        <span key={ci} style={{backgroundColor:d.chipBg,color:d.chipText,fontSize:11,fontWeight:500,padding:'3px 10px',borderRadius:6,fontFamily:d.fontFamily+',system-ui'}}>{c}</span>
       ))}</div>}
     </div>
   );
 
   return (
-    <div ref={cardRef} className="card-root" style={{width:dims.w, height:dims.h, backgroundColor:d.bodyBg, borderRadius:18, overflow:'hidden', display:'flex', flexDirection:'column', boxShadow:'0 24px 80px rgba(0,0,0,0.18)', direction:d.rtl?'rtl':'ltr', fontFamily:d.fontFamily+',system-ui,sans-serif', position:'relative'}}>
-
+    <div ref={cardRef} className="card-root" style={{width:dims.w,height:dims.h,backgroundColor:d.bodyBg,borderRadius:cr,overflow:'hidden',display:'flex',flexDirection:'column',boxShadow:shadow,border:borderStr,direction:d.rtl?'rtl':'ltr',fontFamily:d.fontFamily+',system-ui,sans-serif',position:'relative'}}>
       {/* HEADER */}
-      <div style={{background:d.headerBg, padding:`${py*0.75}px ${px}px ${py}px`, position:'relative', overflow:'hidden', flexShrink:0}}>
+      <div style={{background:d.headerBg,padding:`30px 40px 38px`,position:'relative',overflow:'hidden',flexShrink:0}}>
         <Shape shape={d.shape} color={d.headerText} opacity={d.shapeOpacity}/>
         <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:14,position:'relative',zIndex:1}}>
-          {d.showCatLabel && card.catLabel && <span style={{fontSize:9,fontWeight:600,letterSpacing:'0.18em',textTransform:'uppercase',color:d.headerText,opacity:0.8}}>{card.catLabel}</span>}
-          {d.showRefCode && card.refCode && <span style={{fontSize:9,fontWeight:500,color:d.headerText,opacity:0.65,backgroundColor:'rgba(255,255,255,0.15)',borderRadius:4,padding:'2px 8px',letterSpacing:'0.04em'}}>{card.refCode}</span>}
+          <div style={{display:'flex',alignItems:'center',gap:10}}>
+            {card.logo?.url && card.logo.position==='header-tl' && <img src={card.logo.url} style={{height:card.logo.size||40,width:'auto',maxWidth:120,objectFit:'contain'}} alt="logo"/>}
+            {d.showCatLabel && card.catLabel && <span style={{fontSize:9,fontWeight:600,letterSpacing:'0.18em',textTransform:'uppercase',color:d.headerText,opacity:0.8}}>{card.catLabel}</span>}
+          </div>
+          <div style={{display:'flex',alignItems:'center',gap:10}}>
+            {d.showRefCode && card.refCode && <span style={{fontSize:9,fontWeight:500,color:d.headerText,opacity:0.65,backgroundColor:'rgba(255,255,255,0.15)',borderRadius:4,padding:'2px 8px',letterSpacing:'0.04em'}}>{card.refCode}</span>}
+            {card.logo?.url && card.logo.position==='header-tr' && <img src={card.logo.url} style={{height:card.logo.size||40,width:'auto',maxWidth:120,objectFit:'contain'}} alt="logo"/>}
+          </div>
         </div>
-        <h1 style={{fontFamily:d.fontFamily+',system-ui', fontSize:titleFs, fontWeight:d.titleWeight, color:d.headerText, lineHeight:1.18, letterSpacing:'-0.01em', margin:0, position:'relative', zIndex:1, maxWidth:'82%'}}>{card.title||'Card Title'}</h1>
-        {card.subtitle && <p style={{fontFamily:d.fontFamily+',system-ui', fontSize:12.5, fontWeight:400, color:d.headerText, opacity:0.72, marginTop:7, position:'relative', zIndex:1}}>{card.subtitle}</p>}
+        <h1 style={{fontFamily:d.fontFamily+',system-ui',fontSize:titleFs,fontWeight:d.titleWeight,color:d.headerText,lineHeight:1.18,letterSpacing:'-0.01em',margin:0,position:'relative',zIndex:1,maxWidth:'88%'}}>{card.title||'Card Title'}</h1>
+        {card.subtitle && <p style={{fontFamily:d.fontFamily+',system-ui',fontSize:12.5,fontWeight:400,color:d.headerText,opacity:0.72,marginTop:7,position:'relative',zIndex:1}}>{card.subtitle}</p>}
       </div>
-
       {/* BODY */}
-      <div style={{flex:1, backgroundColor:d.bodyBg, padding:`${py*0.65}px ${px}px`, overflow:'hidden', display:'flex', flexDirection:'column', gap:d.sectionSpacing}}>
-        {/* KPI grid */}
+      <div style={{flex:1,backgroundColor:d.bodyBg,...bodyPattern,padding:`26px 40px`,overflow:'hidden',display:'flex',flexDirection:'column',gap:d.sectionSpacing,position:'relative'}}>
+        {card.logo?.url && card.logo.position==='body-tr' && <img src={card.logo.url} style={{position:'absolute',top:18,right:28,height:card.logo.size||40,width:'auto',maxWidth:120,objectFit:'contain',zIndex:2,opacity:0.85}} alt="logo"/>}
         {card.kpis && card.kpis.length > 0 && (
-          <div style={{display:'grid', gridTemplateColumns:`repeat(${card.kpis.length<=3?card.kpis.length:card.kpis.length<=4?2:3},1fr)`, gap:10}}>
+          <div style={{display:'grid',gridTemplateColumns:`repeat(${card.kpis.length<=3?card.kpis.length:card.kpis.length<=4?2:3},1fr)`,gap:10}}>
             {card.kpis.map(kpi=>(
-              <div key={kpi.id} style={{padding:'13px 10px', backgroundColor:d.chipBg, borderRadius:9, textAlign:'center'}}>
-                <div style={{fontFamily:d.fontFamily+',system-ui', fontSize:26, fontWeight:800, color:d.headerBg.startsWith('linear')?d.accent:d.headerBg, lineHeight:1, letterSpacing:'-0.02em'}}>{kpi.value}</div>
-                <div style={{fontSize:9.5, fontWeight:500, color:d.bodyText, opacity:0.6, marginTop:3, textTransform:'uppercase', letterSpacing:'0.04em'}}>{kpi.label}</div>
-                {kpi.change && <div style={{fontSize:9, fontWeight:700, color:kpi.trend==='up'?'#2E7D32':kpi.trend==='down'?'#C62828':'#757575', marginTop:2}}>{kpi.trend==='up'?'↑':kpi.trend==='down'?'↓':'→'} {kpi.change}</div>}
+              <div key={kpi.id} style={{padding:'13px 10px',backgroundColor:d.chipBg,borderRadius:9,textAlign:'center'}}>
+                <div style={{fontFamily:d.fontFamily+',system-ui',fontSize:26,fontWeight:800,color:d.headerBg.startsWith('linear')?d.accent:d.headerBg,lineHeight:1,letterSpacing:'-0.02em'}}>{kpi.value}</div>
+                <div style={{fontSize:9.5,fontWeight:500,color:d.bodyText,opacity:0.6,marginTop:3,textTransform:'uppercase',letterSpacing:'0.04em'}}>{kpi.label}</div>
+                {kpi.change && <div style={{fontSize:9,fontWeight:700,color:kpi.trend==='up'?'#2E7D32':kpi.trend==='down'?'#C62828':'#757575',marginTop:2}}>{kpi.trend==='up'?'↑':kpi.trend==='down'?'↓':'→'} {kpi.change}</div>}
               </div>
             ))}
           </div>
         )}
-        {/* Sections */}
         {rows.map((row,idx)=> row.two ? (
-          <div key={idx} style={{display:'grid', gridTemplateColumns:'1fr 1fr', gap:22}}>
+          <div key={idx} style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:22}}>
             {renderSection(row.left)}{renderSection(row.right)}
           </div>
         ) : renderSection(row.sec))}
       </div>
-
       {/* FOOTER */}
       {d.showFooter && (
-        <div style={{backgroundColor:d.bodyBg, padding:`12px ${px}px 16px`, display:'flex', justifyContent:'space-between', alignItems:'center', borderTop:`1px solid ${d.chipBg}`, flexShrink:0}}>
+        <div style={{backgroundColor:d.bodyBg,padding:`12px 40px 16px`,display:'flex',justifyContent:'space-between',alignItems:'center',borderTop:`1px solid ${d.chipBg}`,flexShrink:0}}>
           <div style={{display:'flex',alignItems:'center',gap:8}}>
+            {card.logo?.url && card.logo.position==='footer-l' && <img src={card.logo.url} style={{height:card.logo.size||30,width:'auto',maxWidth:80,objectFit:'contain'}} alt="logo"/>}
             {card.footer.showBadge && card.footer.badge && <span style={{fontSize:7.5,fontWeight:700,letterSpacing:'0.12em',textTransform:'uppercase',color:d.accent,backgroundColor:d.chipBg,padding:'2px 6px',borderRadius:3}}>{card.footer.badge}</span>}
             {card.footer.showInst && <span style={{fontSize:8.5,fontWeight:500,letterSpacing:'0.07em',textTransform:'uppercase',color:'#9E9E9E'}}>{card.footer.institution}</span>}
           </div>
-          {card.footer.showDate && <span style={{fontSize:8.5,color:'#9E9E9E'}}>{card.footer.date}</span>}
+          <div style={{display:'flex',alignItems:'center',gap:8}}>
+            {card.footer.showDate && <span style={{fontSize:8.5,color:'#9E9E9E'}}>{card.footer.date}</span>}
+            {card.logo?.url && card.logo.position==='footer-r' && <img src={card.logo.url} style={{height:card.logo.size||30,width:'auto',maxWidth:80,objectFit:'contain'}} alt="logo"/>}
+          </div>
         </div>
       )}
     </div>
   );
 }
 
-// ─── CANVAS ──────────────────────────────────────────────────────────────────
+// ─── CANVAS ───────────────────────────────────────────────────────────────────
 function Canvas({ cardRef }) {
-  const { card, design, layout, zoom, setZoom, isPresenting, setPresenting } = useApp();
+  const { card, design, layout, zoom, setZoom, isPresenting, setPresenting, isMobile, appSettings } = useApp();
   const containerRef = useRef(null);
-  const [containerSize, setContainerSize] = useState({w:800, h:600});
+  const [containerSize, setContainerSize] = useState({w:800,h:600});
 
   useEffect(()=>{
-    const update = () => { if(containerRef.current) setContainerSize({w:containerRef.current.offsetWidth, h:containerRef.current.offsetHeight}); };
+    const update = () => { if(containerRef.current) setContainerSize({w:containerRef.current.offsetWidth,h:containerRef.current.offsetHeight}); };
     update();
     const ro = new ResizeObserver(update);
     if(containerRef.current) ro.observe(containerRef.current);
@@ -216,14 +363,15 @@ function Canvas({ cardRef }) {
   },[]);
 
   const dims = CARD_DIMS[layout.orientation]||CARD_DIMS['portrait-a4'];
-  const fitScale = Math.min((containerSize.w-80)/dims.w, (containerSize.h-100)/dims.h)*0.93;
+  const pad = isMobile ? 20 : 80;
+  const fitScale = Math.min((containerSize.w-pad)/dims.w,(containerSize.h-(isMobile?60:100))/dims.h)*0.93;
 
-  useEffect(()=>{ setZoom(Math.round(fitScale*100)); },[layout.orientation, containerSize.w, containerSize.h]);
+  useEffect(()=>{ setZoom(Math.round(fitScale*100)); },[layout.orientation,containerSize.w,containerSize.h]);
 
   useEffect(()=>{
     const fn = e => {
       if((e.metaKey||e.ctrlKey)&&e.key==='='){e.preventDefault();setZoom(z=>Math.min(200,z+10));}
-      if((e.metaKey||e.ctrlKey)&&e.key==='-'){e.preventDefault();setZoom(z=>Math.max(20,z-10));}
+      if((e.metaKey||e.ctrlKey)&&e.key==='-'){e.preventDefault();setZoom(z=>Math.max(10,z-10));}
       if((e.metaKey||e.ctrlKey)&&e.key==='0'){e.preventDefault();setZoom(Math.round(fitScale*100));}
       if(e.key==='Escape') setPresenting(false);
     };
@@ -232,20 +380,20 @@ function Canvas({ cardRef }) {
   },[fitScale]);
 
   const scale = zoom/100;
+  const btnSz = isMobile ? 38 : 30;
 
   if(isPresenting) return (
     <div style={{position:'fixed',inset:0,background:'rgba(0,0,0,0.93)',display:'flex',alignItems:'center',justifyContent:'center',zIndex:9999}} onClick={()=>setPresenting(false)}>
       <div onClick={e=>e.stopPropagation()} style={{transform:`scale(${Math.min((window.innerWidth-80)/dims.w,(window.innerHeight-80)/dims.h)*0.95})`,transformOrigin:'center'}}>
         <CardPreview card={card} design={design} orientation={layout.orientation} cardRef={cardRef}/>
       </div>
-      <button onClick={()=>setPresenting(false)} style={{position:'fixed',top:16,right:16,background:'rgba(255,255,255,0.15)',border:'none',color:'white',borderRadius:8,padding:'7px 14px',cursor:'pointer',fontSize:12}}>✕ Exit</button>
+      <button onClick={()=>setPresenting(false)} style={{position:'fixed',top:16,right:16,background:'rgba(255,255,255,0.15)',border:'none',color:'white',borderRadius:8,padding:'8px 16px',cursor:'pointer',fontSize:13}}>✕ Exit</button>
     </div>
   );
 
   return (
     <div style={{display:'flex',flexDirection:'column',height:'100%',minWidth:0}}>
-      <div ref={containerRef} className="dot-grid" style={{flex:1,display:'flex',alignItems:'center',justifyContent:'center',padding:40,overflow:'auto',position:'relative'}}>
-        {/* Ambient blobs */}
+      <div ref={containerRef} className={appSettings?.canvasBg==='dots'?'dot-grid':''} style={{flex:1,display:'flex',alignItems:'center',justifyContent:'center',padding:isMobile?16:40,overflow:'auto',position:'relative'}}>
         <div style={{position:'absolute',width:380,height:380,borderRadius:'50%',background:'radial-gradient(circle,rgba(27,94,32,0.055) 0%,transparent 70%)',top:'8%',left:'12%',pointerEvents:'none'}}/>
         <div style={{position:'absolute',width:280,height:280,borderRadius:'50%',background:'radial-gradient(circle,rgba(13,43,92,0.045) 0%,transparent 70%)',bottom:'12%',right:'8%',pointerEvents:'none'}}/>
         <div style={{transform:`scale(${scale})`,transformOrigin:'center',transition:'transform 0.15s ease',willChange:'transform'}}>
@@ -253,53 +401,68 @@ function Canvas({ cardRef }) {
         </div>
       </div>
       {/* Toolbar */}
-      <div style={{height:44,backgroundColor:'rgba(255,255,255,0.96)',borderTop:'1px solid #E5E7EB',display:'flex',alignItems:'center',justifyContent:'center',gap:2,padding:'0 16px',position:'relative'}}>
-        <TBtn onClick={()=>setZoom(z=>Math.max(20,z-10))} title="Zoom out (⌘-)">−</TBtn>
-        <button onClick={()=>setZoom(Math.round(fitScale*100))} style={{height:28,padding:'0 12px',borderRadius:6,border:'none',background:'none',fontSize:12,fontWeight:600,color:'#374151',cursor:'pointer',minWidth:58}}>{zoom}%</button>
-        <TBtn onClick={()=>setZoom(z=>Math.min(200,z+10))} title="Zoom in (⌘+)">+</TBtn>
+      <div style={{height:isMobile?50:44,backgroundColor:'rgba(255,255,255,0.96)',borderTop:'1px solid #E5E7EB',display:'flex',alignItems:'center',justifyContent:'center',gap:2,padding:'0 16px',position:'relative'}}>
+        <TBtn sz={btnSz} onClick={()=>setZoom(z=>Math.max(10,z-10))} title="Zoom out">−</TBtn>
+        <button onClick={()=>setZoom(Math.round(fitScale*100))} style={{height:btnSz-2,padding:'0 12px',borderRadius:6,border:'none',background:'none',fontSize:isMobile?13:12,fontWeight:600,color:'#374151',cursor:'pointer',minWidth:58}}>{zoom}%</button>
+        <TBtn sz={btnSz} onClick={()=>setZoom(z=>Math.min(200,z+10))} title="Zoom in">+</TBtn>
         <div style={{width:1,height:18,backgroundColor:'#E5E7EB',margin:'0 8px'}}/>
-        <TBtn onClick={()=>setZoom(100)} style={{fontSize:11,color:zoom===100?'#1B5E20':'#6B7280'}}>1:1</TBtn>
-        <TBtn onClick={()=>setZoom(Math.round(fitScale*100))} title="Fit">⊞</TBtn>
-        <TBtn onClick={()=>setPresenting(true)} title="Present">▶</TBtn>
+        <TBtn sz={btnSz} onClick={()=>setZoom(100)} style={{fontSize:11,color:zoom===100?'#1B5E20':'#6B7280'}}>1:1</TBtn>
+        <TBtn sz={btnSz} onClick={()=>setZoom(Math.round(fitScale*100))} title="Fit">⊞</TBtn>
+        <TBtn sz={btnSz} onClick={()=>setPresenting(true)} title="Present">▶</TBtn>
         <span style={{position:'absolute',right:14,fontSize:10,color:'#9CA3AF'}}>{CARD_DIMS[layout.orientation]?.w}×{CARD_DIMS[layout.orientation]?.h}</span>
       </div>
     </div>
   );
 }
 
-const TBtn = ({onClick,children,title,style:s={}}) => {
+const TBtn = ({onClick,children,title,style:s={},sz=30}) => {
   const [h,setH]=useState(false);
-  return <button onMouseEnter={()=>setH(true)} onMouseLeave={()=>setH(false)} onClick={onClick} title={title} style={{width:30,height:28,display:'flex',alignItems:'center',justifyContent:'center',border:'none',background:h?'#F3F4F6':'none',borderRadius:6,cursor:'pointer',color:'#4B5563',fontSize:14,...s}}>{children}</button>;
+  return <button onMouseEnter={()=>setH(true)} onMouseLeave={()=>setH(false)} onClick={onClick} title={title} style={{width:sz,height:sz-2,display:'flex',alignItems:'center',justifyContent:'center',border:'none',background:h?'#F3F4F6':'none',borderRadius:6,cursor:'pointer',color:'#4B5563',fontSize:sz>30?17:14,...s}}>{children}</button>;
 };
 
 // ─── LEFT SIDEBAR ─────────────────────────────────────────────────────────────
-function LeftSidebar() {
-  const { savedCards, loadCard, deleteCard, setShowTemplates, card:current } = useApp();
+function LeftSidebar({ mobile=false }) {
+  const { savedCards, loadCard, deleteCard, duplicateCard, setShowTemplates, card:current, t } = useApp();
   const [search, setSearch] = useState('');
   const [ctx, setCtx] = useState(null);
-
+  const [hovCard, setHovCard] = useState(null);
   const filtered = savedCards.filter(c=>c.card.title?.toLowerCase().includes(search.toLowerCase())||c.card.type?.includes(search.toLowerCase()));
 
   return (
-    <div style={{width:228,backgroundColor:'rgba(255,255,255,0.96)',borderRight:'1px solid #E5E7EB',display:'flex',flexDirection:'column',height:'100%',flexShrink:0}}>
+    <div style={{width:mobile?'100%':228,backgroundColor:'rgba(255,255,255,0.96)',borderRight:mobile?'none':'1px solid #E5E7EB',display:'flex',flexDirection:'column',height:'100%',flexShrink:0}}>
       <div style={{padding:'12px 12px 8px'}}>
-        <button onClick={()=>setShowTemplates(true)} style={{width:'100%',height:32,borderRadius:7,border:'1.5px dashed #D1FAE5',background:'linear-gradient(135deg,#F0FDF4,#ECFDF5)',color:'#16A34A',fontSize:11.5,fontWeight:600,cursor:'pointer',display:'flex',alignItems:'center',justifyContent:'center',gap:5}}>+ New Card</button>
+        <button onClick={()=>setShowTemplates(true)} style={{width:'100%',height:mobile?40:32,borderRadius:7,border:'1.5px dashed #D1FAE5',background:'linear-gradient(135deg,#F0FDF4,#ECFDF5)',color:'#16A34A',fontSize:mobile?13:11.5,fontWeight:600,cursor:'pointer',display:'flex',alignItems:'center',justifyContent:'center',gap:5}}>{t('newCard')}</button>
       </div>
-      <div style={{padding:'0 12px 8px',position:'relative'}}>
-        <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search..." style={{width:'100%',height:28,paddingLeft:8,fontSize:11.5,borderRadius:6,border:'1px solid #E5E7EB',background:'#F9FAFB',color:'#374151',outline:'none'}}/>
+      <div style={{padding:'0 12px 8px'}}>
+        <input value={search} onChange={e=>setSearch(e.target.value)} placeholder={t('search')} style={{width:'100%',height:mobile?36:28,paddingLeft:8,fontSize:mobile?13:11.5,borderRadius:6,border:'1px solid #E5E7EB',background:'#F9FAFB',color:'#374151',outline:'none'}}/>
       </div>
-      <div style={{padding:'4px 12px 5px',fontSize:9.5,fontWeight:700,color:'#9CA3AF',letterSpacing:'0.08em',textTransform:'uppercase'}}>My Cards ({filtered.length})</div>
+      <div style={{padding:'4px 12px 5px',fontSize:9.5,fontWeight:700,color:'#9CA3AF',letterSpacing:'0.08em',textTransform:'uppercase'}}>{t('myCards')} ({filtered.length})</div>
       <div style={{flex:1,overflowY:'auto',padding:'0 8px 8px'}}>
-        {filtered.length===0&&<div style={{textAlign:'center',color:'#9CA3AF',fontSize:11.5,padding:'20px 8px'}}>No saved cards yet</div>}
+        {filtered.length===0&&<div style={{textAlign:'center',color:'#9CA3AF',fontSize:11.5,padding:'20px 8px'}}>{t('noCards')}</div>}
         {filtered.map(({card})=>{
-          const tpl=TEMPLATES.find(t=>t.id===card.type);
+          const tpl=TEMPLATES.find(tp=>tp.id===card.type);
           const grad=tpl?.grad||'linear-gradient(135deg,#1B5E20,#43A047)';
           const isActive=card.id===current.id;
+          const isHov=hovCard===card.id;
           return (
-            <div key={card.id} onClick={()=>loadCard(card.id)} onContextMenu={e=>{e.preventDefault();setCtx({id:card.id,x:e.clientX,y:e.clientY});}} style={{padding:'7px 8px',borderRadius:7,cursor:'pointer',marginBottom:3,border:`1.5px solid ${isActive?'#4CAF50':'transparent'}`,backgroundColor:isActive?'#F0FDF4':'transparent'}} onMouseEnter={e=>{if(!isActive)e.currentTarget.style.backgroundColor='#F9FAFB';}} onMouseLeave={e=>{if(!isActive)e.currentTarget.style.backgroundColor='transparent';}}>
-              <div style={{width:'100%',height:52,borderRadius:5,overflow:'hidden',marginBottom:5,background:grad,padding:'6px 7px'}}>
+            <div key={card.id}
+              onClick={()=>loadCard(card.id)}
+              onContextMenu={e=>{e.preventDefault();setCtx({id:card.id,x:e.clientX,y:e.clientY});}}
+              onMouseEnter={()=>setHovCard(card.id)}
+              onMouseLeave={()=>setHovCard(null)}
+              style={{padding:'7px 8px',borderRadius:7,cursor:'pointer',marginBottom:3,border:`1.5px solid ${isActive?'#4CAF50':'transparent'}`,backgroundColor:isActive?'#F0FDF4':isHov?'#F9FAFB':'transparent',position:'relative',transition:'background .1s'}}>
+              <div style={{width:'100%',height:52,borderRadius:5,overflow:'hidden',marginBottom:5,background:grad,padding:'6px 7px',position:'relative'}}>
                 <div style={{fontSize:6.5,color:'rgba(255,255,255,0.7)',letterSpacing:'0.1em',textTransform:'uppercase',marginBottom:2}}>{card.catLabel}</div>
                 <div style={{fontSize:9,fontWeight:700,color:'white',lineHeight:1.2,overflow:'hidden',display:'-webkit-box',WebkitLineClamp:2,WebkitBoxOrient:'vertical'}}>{card.title}</div>
+                {/* Inline action buttons on hover */}
+                {isHov && (
+                  <div style={{position:'absolute',top:4,right:4,display:'flex',gap:3}} onClick={e=>e.stopPropagation()}>
+                    <button title={t('duplicate')} onClick={e=>{e.stopPropagation();duplicateCard(card.id);}}
+                      style={{width:20,height:20,borderRadius:4,border:'none',background:'rgba(255,255,255,0.9)',color:'#374151',cursor:'pointer',fontSize:10,display:'flex',alignItems:'center',justifyContent:'center'}}>⧉</button>
+                    <button title={t('delete')} onClick={e=>{e.stopPropagation();deleteCard(card.id);}}
+                      style={{width:20,height:20,borderRadius:4,border:'none',background:'rgba(255,255,255,0.9)',color:'#DC2626',cursor:'pointer',fontSize:12,display:'flex',alignItems:'center',justifyContent:'center'}}>×</button>
+                  </div>
+                )}
               </div>
               <div style={{fontSize:10.5,fontWeight:600,color:'#111827',overflow:'hidden',whiteSpace:'nowrap',textOverflow:'ellipsis'}}>{card.title}</div>
               <div style={{fontSize:9.5,color:'#9CA3AF'}}>{tpl?.name||card.type}</div>
@@ -309,85 +472,116 @@ function LeftSidebar() {
       </div>
       {ctx&&(<>
         <div style={{position:'fixed',inset:0,zIndex:998}} onClick={()=>setCtx(null)}/>
-        <div style={{position:'fixed',top:ctx.y,left:ctx.x,zIndex:999,backgroundColor:'white',borderRadius:8,boxShadow:'0 8px 24px rgba(0,0,0,0.12)',border:'1px solid #E5E7EB',padding:'4px',minWidth:140}}>
-          <CtxItem label="Load" onClick={()=>{loadCard(ctx.id);setCtx(null);}}/>
-          <CtxItem label="Delete" danger onClick={()=>{deleteCard(ctx.id);setCtx(null);}}/>
+        <div style={{position:'fixed',top:ctx.y,left:ctx.x,zIndex:999,backgroundColor:'white',borderRadius:8,boxShadow:'0 8px 24px rgba(0,0,0,0.12)',border:'1px solid #E5E7EB',padding:'4px',minWidth:150}}>
+          <CtxItem label={t('load')} onClick={()=>{loadCard(ctx.id);setCtx(null);}}/>
+          <CtxItem label={t('duplicate')} onClick={()=>{duplicateCard(ctx.id);setCtx(null);}}/>
+          <div style={{height:1,backgroundColor:'#F3F4F6',margin:'3px 0'}}/>
+          <CtxItem label={t('delete')} danger onClick={()=>{deleteCard(ctx.id);setCtx(null);}}/>
         </div>
       </>)}
     </div>
   );
 }
 
-const CtxItem = ({label,onClick,danger})=>{
+const CtxItem = ({label,onClick,danger}) => {
   const [h,setH]=useState(false);
   return <button onMouseEnter={()=>setH(true)} onMouseLeave={()=>setH(false)} onClick={onClick} style={{width:'100%',padding:'7px 10px',borderRadius:5,border:'none',background:h?(danger?'#FEF2F2':'#F9FAFB'):'none',color:danger?'#DC2626':'#374151',fontSize:11.5,fontWeight:500,cursor:'pointer',textAlign:'left'}}>{label}</button>;
 };
 
-// ─── TOP BAR ─────────────────────────────────────────────────────────────────
+// ─── TOP BAR ──────────────────────────────────────────────────────────────────
 function TopBar() {
-  const { card, setShowTemplates, setPresenting, saveStatus } = useApp();
+  const { card, setShowTemplates, setPresenting, saveStatus, lang, setLang, t, isMobile, appSettings, setShowControlPanel } = useApp();
   const [showSaved, setShowSaved] = useState(false);
-  useEffect(()=>{ if(saveStatus==='saved'){setShowSaved(true);const t=setTimeout(()=>setShowSaved(false),2500);return()=>clearTimeout(t);} },[saveStatus]);
+  useEffect(()=>{ if(saveStatus==='saved'){setShowSaved(true);const tid=setTimeout(()=>setShowSaved(false),2500);return()=>clearTimeout(tid);} },[saveStatus]);
+
+  const LangBtn = () => (
+    <button onClick={()=>setLang(l=>l==='en'?'ar':'en')} style={{height:28,padding:'0 11px',borderRadius:7,border:'1.5px solid #D1FAE5',background:'linear-gradient(135deg,#F0FDF4,#ECFDF5)',color:'#16A34A',fontSize:11.5,fontWeight:700,cursor:'pointer',fontFamily:lang==='en'?'Cairo,system-ui':'Inter,system-ui',letterSpacing:lang==='en'?0:'0.02em',flexShrink:0}}>{t('langBtn')}</button>
+  );
+
+  const AppLogo = () => appSettings?.logoType==='image' && appSettings?.logoUrl ? (
+    <img src={appSettings.logoUrl} style={{width:28,height:28,borderRadius:7,objectFit:'contain',background:'white',border:'1px solid #E5E7EB',padding:2,flexShrink:0}} alt="logo"/>
+  ) : (
+    <div style={{width:28,height:28,borderRadius:7,background:'linear-gradient(135deg,#1B5E20,#43A047)',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}>
+      <span style={{color:'white',fontSize:14,fontWeight:900}}>{(appSettings?.name||'E')[0].toUpperCase()}</span>
+    </div>
+  );
+  const displayName = appSettings?.name || t('appName');
+
+  if (isMobile) return (
+    <div style={{height:50,backgroundColor:'rgba(255,255,255,0.97)',borderBottom:'1px solid #E5E7EB',display:'flex',alignItems:'center',padding:'0 12px',gap:8,zIndex:100,flexShrink:0}}>
+      <AppLogo/>
+      <div style={{flex:1,fontSize:12,fontWeight:700,color:'#111827',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{displayName}</div>
+      <LangBtn/>
+      <button onClick={()=>setShowControlPanel(true)} style={{width:28,height:28,borderRadius:7,border:'1px solid #E5E7EB',background:'white',cursor:'pointer',fontSize:14,color:'#6B7280',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}>⚙</button>
+      <TopBtn label={t('templates')} onClick={()=>setShowTemplates(true)} primary/>
+      {showSaved&&<SaveToast t={t}/>}
+    </div>
+  );
+
   return (
-    <div style={{height:50,backgroundColor:'rgba(255,255,255,0.97)',borderBottom:'1px solid #E5E7EB',display:'flex',alignItems:'center',padding:'0 14px',gap:8,zIndex:100}}>
-      <div style={{width:28,height:28,borderRadius:7,background:'linear-gradient(135deg,#1B5E20,#43A047)',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}>
-        <span style={{color:'white',fontSize:14,fontWeight:900}}>E</span>
+    <div style={{height:50,backgroundColor:'rgba(255,255,255,0.97)',borderBottom:'1px solid #E5E7EB',display:'flex',alignItems:'center',padding:'0 14px',gap:8,zIndex:100,flexShrink:0}}>
+      <AppLogo/>
+      <div style={{marginRight:6}}>
+        <div style={{fontSize:12.5,fontWeight:700,color:'#111827',letterSpacing:'-0.01em',lineHeight:1}}>{displayName}</div>
+        <div style={{fontSize:9.5,color:'#9CA3AF',marginTop:1}}>{TEMPLATES.find(tp=>tp.id===card.type)?.name||'Card'}</div>
       </div>
-      <div style={{marginRight:8}}>
-        <div style={{fontSize:12.5,fontWeight:700,color:'#111827',letterSpacing:'-0.01em',lineHeight:1}}>Executive Card Studio</div>
-        <div style={{fontSize:9.5,color:'#9CA3AF',marginTop:1}}>{TEMPLATES.find(t=>t.id===card.type)?.name||'Card'}</div>
-      </div>
-      <div style={{width:1,height:26,backgroundColor:'#E5E7EB',margin:'0 4px'}}/>
-      <TopBtn label="⊞ Templates" onClick={()=>setShowTemplates(true)} primary/>
+      <div style={{width:1,height:26,backgroundColor:'#E5E7EB',margin:'0 2px'}}/>
+      <TopBtn label={t('templates')} onClick={()=>setShowTemplates(true)} primary/>
       <div style={{flex:1}}/>
-      <div style={{fontSize:11.5,color:'#6B7280',fontWeight:500,maxWidth:220,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{card.title}</div>
+      <div style={{fontSize:11.5,color:'#6B7280',fontWeight:500,maxWidth:200,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{card.title}</div>
       <div style={{flex:1}}/>
-      <TopBtn label="▶ Present" onClick={()=>setPresenting(true)}/>
-      {showSaved&&<div className="toast-enter" style={{position:'fixed',bottom:18,right:18,backgroundColor:'white',border:'1px solid #E5E7EB',borderRadius:9,padding:'9px 14px',display:'flex',alignItems:'center',gap:7,boxShadow:'0 4px 16px rgba(0,0,0,0.09)',fontSize:11.5,fontWeight:500,color:'#374151',zIndex:9999}}>
-        <span style={{width:18,height:18,borderRadius:'50%',backgroundColor:'#DCFCE7',display:'flex',alignItems:'center',justifyContent:'center',fontSize:10,color:'#16A34A'}}>✓</span>
-        Saved <span style={{color:'#9CA3AF',fontSize:10}}>just now</span>
-      </div>}
+      <LangBtn/>
+      <TopBtn label={t('present')} onClick={()=>setPresenting(true)}/>
+      <button onClick={()=>setShowControlPanel(true)} title={t('controlPanel')} style={{width:30,height:28,borderRadius:7,border:'1px solid #E5E7EB',background:'white',cursor:'pointer',fontSize:15,color:'#6B7280',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}>⚙</button>
+      {showSaved&&<SaveToast t={t}/>}
     </div>
   );
 }
 
+const SaveToast = ({t}) => (
+  <div className="toast-enter" style={{position:'fixed',bottom:18,right:18,backgroundColor:'white',border:'1px solid #E5E7EB',borderRadius:9,padding:'9px 14px',display:'flex',alignItems:'center',gap:7,boxShadow:'0 4px 16px rgba(0,0,0,0.09)',fontSize:11.5,fontWeight:500,color:'#374151',zIndex:9999}}>
+    <span style={{width:18,height:18,borderRadius:'50%',backgroundColor:'#DCFCE7',display:'flex',alignItems:'center',justifyContent:'center',fontSize:10,color:'#16A34A'}}>✓</span>
+    {t('savedLabel')} <span style={{color:'#9CA3AF',fontSize:10}}>{t('justNow')}</span>
+  </div>
+);
+
 const TopBtn=({label,onClick,primary})=>{
   const [h,setH]=useState(false);
-  return <button onMouseEnter={()=>setH(true)} onMouseLeave={()=>setH(false)} onClick={onClick} style={{display:'flex',alignItems:'center',gap:4,padding:'0 10px',height:28,borderRadius:7,border:'none',background:primary?'linear-gradient(135deg,#1B5E20,#2E7D32)':h?'#F3F4F6':'none',color:primary?'white':'#374151',fontSize:11.5,fontWeight:500,cursor:'pointer',whiteSpace:'nowrap',transition:'all 0.15s'}}>{label}</button>;
+  return <button onMouseEnter={()=>setH(true)} onMouseLeave={()=>setH(false)} onClick={onClick} style={{display:'flex',alignItems:'center',gap:4,padding:'0 10px',height:28,borderRadius:7,border:'none',background:primary?'linear-gradient(135deg,#1B5E20,#2E7D32)':h?'#F3F4F6':'none',color:primary?'white':'#374151',fontSize:11.5,fontWeight:500,cursor:'pointer',whiteSpace:'nowrap',transition:'all 0.15s',flexShrink:0}}>{label}</button>;
 };
 
-// ─── CONTENT PANEL ───────────────────────────────────────────────────────────
+// ─── CONTENT PANEL ────────────────────────────────────────────────────────────
 function ContentPanel() {
-  const { card, updateCard, updateSection, addSection, removeSection, updateFooter, moveSection, updateKPI, addKPI, removeKPI } = useApp();
+  const { card, updateCard, updateSection, addSection, removeSection, updateFooter, moveSection, updateKPI, addKPI, removeKPI, t } = useApp();
   const [expandedSecs, setExpandedSecs] = useState({});
   const toggle = id => setExpandedSecs(e=>({...e,[id]:!e[id]}));
 
   return (
     <div style={{padding:'10px',overflowY:'auto',height:'100%'}}>
-      <PanelGroup title="Card Identity">
-        <PLabel>Title *</PLabel>
-        <input value={card.title||''} onChange={e=>updateCard({title:e.target.value})} style={{...inp,fontSize:12.5,fontWeight:600}} placeholder="Enter a compelling title..."/>
-        <PLabel>Subtitle</PLabel>
-        <input value={card.subtitle||''} onChange={e=>updateCard({subtitle:e.target.value})} style={inp} placeholder="Optional subtitle"/>
+      <PanelGroup title={t('cardIdentity')}>
+        <PLabel>{t('titleField')}</PLabel>
+        <input value={card.title||''} onChange={e=>updateCard({title:e.target.value})} style={{...inp,fontSize:12.5,fontWeight:600}} placeholder={t('enterTitle')}/>
+        <PLabel>{t('subtitleField')}</PLabel>
+        <input value={card.subtitle||''} onChange={e=>updateCard({subtitle:e.target.value})} style={inp} placeholder={t('enterSubtitle')}/>
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:7}}>
-          <div><PLabel>Category Label</PLabel><input value={card.catLabel||''} onChange={e=>updateCard({catLabel:e.target.value})} style={inp} placeholder="e.g. POLICY BRIEF"/></div>
-          <div><PLabel>Reference Code</PLabel><input value={card.refCode||''} onChange={e=>updateCard({refCode:e.target.value})} style={inp} placeholder="e.g. PA-1.1-3"/></div>
+          <div><PLabel>{t('catLabelField')}</PLabel><input value={card.catLabel||''} onChange={e=>updateCard({catLabel:e.target.value})} style={inp} placeholder={t('enterCat')}/></div>
+          <div><PLabel>{t('refCodeField')}</PLabel><input value={card.refCode||''} onChange={e=>updateCard({refCode:e.target.value})} style={inp} placeholder={t('enterRef')}/></div>
         </div>
       </PanelGroup>
 
       {card.type==='kpi-dashboard'&&(
-        <PanelGroup title="KPI Metrics" action={<Pill onClick={addKPI}>+ Add</Pill>}>
+        <PanelGroup title={t('kpiMetrics')} action={<Pill onClick={addKPI}>+ {t('add')}</Pill>}>
           {card.kpis.map(kpi=>(
             <div key={kpi.id} style={{border:'1px solid #E5E7EB',borderRadius:7,padding:'7px 9px',marginBottom:6}}>
               <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:5,marginBottom:5}}>
-                <div><PLabel>Value</PLabel><input value={kpi.value} onChange={e=>updateKPI(kpi.id,{value:e.target.value})} style={inp} placeholder="94%"/></div>
-                <div><PLabel>Label</PLabel><input value={kpi.label} onChange={e=>updateKPI(kpi.id,{label:e.target.value})} style={inp} placeholder="Goal Achievement"/></div>
+                <div><PLabel>{t('kpiValue')}</PLabel><input value={kpi.value} onChange={e=>updateKPI(kpi.id,{value:e.target.value})} style={inp} placeholder="94%"/></div>
+                <div><PLabel>{t('kpiLabel')}</PLabel><input value={kpi.label} onChange={e=>updateKPI(kpi.id,{label:e.target.value})} style={inp} placeholder="Goal Achievement"/></div>
               </div>
               <div style={{display:'grid',gridTemplateColumns:'1fr 1fr auto',gap:5,alignItems:'flex-end'}}>
-                <div><PLabel>Change</PLabel><input value={kpi.change||''} onChange={e=>updateKPI(kpi.id,{change:e.target.value})} style={inp} placeholder="+3%"/></div>
-                <div><PLabel>Trend</PLabel>
+                <div><PLabel>{t('kpiChange')}</PLabel><input value={kpi.change||''} onChange={e=>updateKPI(kpi.id,{change:e.target.value})} style={inp} placeholder="+3%"/></div>
+                <div><PLabel>{t('kpiTrend')}</PLabel>
                   <select value={kpi.trend||'neutral'} onChange={e=>updateKPI(kpi.id,{trend:e.target.value})} style={{...inp,cursor:'pointer'}}>
-                    <option value="up">↑ Up</option><option value="down">↓ Down</option><option value="neutral">→ Neutral</option>
+                    <option value="up">{t('trendUp')}</option><option value="down">{t('trendDown')}</option><option value="neutral">{t('trendNeutral')}</option>
                   </select>
                 </div>
                 <button onClick={()=>removeKPI(kpi.id)} style={{height:30,width:26,borderRadius:5,border:'none',background:'none',color:'#EF4444',cursor:'pointer',fontSize:14,alignSelf:'flex-end'}}>×</button>
@@ -397,7 +591,7 @@ function ContentPanel() {
         </PanelGroup>
       )}
 
-      <PanelGroup title="Content Sections" action={<Pill onClick={addSection}>+ Add</Pill>}>
+      <PanelGroup title={t('contentSections')} action={<Pill onClick={addSection}>{t('addSection')}</Pill>}>
         {card.sections.map((sec,idx)=>(
           <div key={sec.id} style={{border:'1px solid #E5E7EB',borderRadius:8,marginBottom:6,backgroundColor:'white',opacity:sec.visible?1:0.5}}>
             <div style={{display:'flex',alignItems:'center',gap:3,padding:'7px 9px',backgroundColor:'#F9FAFB',cursor:'pointer',borderRadius:sec.visible?'8px 8px 0 0':'8px'}} onClick={()=>toggle(sec.id)}>
@@ -413,24 +607,24 @@ function ContentPanel() {
             </div>
             {expandedSecs[sec.id]&&(
               <div style={{padding:'9px 10px'}}>
-                <PLabel>Section Label</PLabel>
-                <input value={sec.label} onChange={e=>updateSection(sec.id,{label:e.target.value})} style={inp} placeholder="RATIONALE"/>
-                <PLabel>Content Type</PLabel>
+                <PLabel>{t('sectionLabelPh')}</PLabel>
+                <input value={sec.label} onChange={e=>updateSection(sec.id,{label:e.target.value})} style={inp} placeholder={t('sectionLabelPh')}/>
+                <PLabel>{t('contentType')}</PLabel>
                 <div style={{display:'flex',gap:3,backgroundColor:'#F3F4F6',borderRadius:6,padding:3,marginBottom:7}}>
-                  {[['paragraph','Text'],['bullets','Bullets'],['chips','Tags']].map(([m,l])=>(
+                  {[['paragraph',t('textMode')],['bullets',t('bulletsMode')],['chips',t('tagsMode')]].map(([m,l])=>(
                     <button key={m} onClick={()=>updateSection(sec.id,{mode:m})} style={{flex:1,height:24,borderRadius:4,border:'none',background:sec.mode===m?'white':'none',color:sec.mode===m?'#111827':'#6B7280',fontSize:10.5,fontWeight:sec.mode===m?700:400,cursor:'pointer',boxShadow:sec.mode===m?'0 1px 3px rgba(0,0,0,0.08)':'none',transition:'all .15s'}}>{l}</button>
                   ))}
                 </div>
-                {sec.mode==='paragraph'&&<textarea value={sec.content||''} onChange={e=>updateSection(sec.id,{content:e.target.value})} rows={3} style={{...inp,height:'auto',resize:'vertical',lineHeight:1.55}} placeholder="Enter content..."/>}
+                {sec.mode==='paragraph'&&<textarea value={sec.content||''} onChange={e=>updateSection(sec.id,{content:e.target.value})} rows={3} style={{...inp,height:'auto',resize:'vertical',lineHeight:1.55}} placeholder={t('enterContent')}/>}
                 {sec.mode==='bullets'&&<div>
                   {(sec.bullets||['']).map((b,i)=>(
                     <div key={i} style={{display:'flex',gap:4,marginBottom:4}}>
                       <span style={{paddingTop:7,color:'#9CA3AF'}}>•</span>
-                      <input value={b} onChange={e=>{const bs=[...(sec.bullets||[])];bs[i]=e.target.value;updateSection(sec.id,{bullets:bs});}} style={{...inp,flex:1}} placeholder={`Bullet ${i+1}`} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();updateSection(sec.id,{bullets:[...(sec.bullets||[]),'']})}}}/>
+                      <input value={b} onChange={e=>{const bs=[...(sec.bullets||[])];bs[i]=e.target.value;updateSection(sec.id,{bullets:bs});}} style={{...inp,flex:1}} placeholder={`${t('bulletPh')} ${i+1}`} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();updateSection(sec.id,{bullets:[...(sec.bullets||[]),'']})}}}/>
                       {sec.bullets.length>1&&<Ico onClick={()=>{const bs=sec.bullets.filter((_,j)=>j!==i);updateSection(sec.id,{bullets:bs.length?bs:['']});}} color="#EF4444">×</Ico>}
                     </div>
                   ))}
-                  <button onClick={()=>updateSection(sec.id,{bullets:[...(sec.bullets||[]),'']})} style={{fontSize:11,color:'#16A34A',background:'none',border:'none',cursor:'pointer',padding:'3px 0'}}>+ Add bullet</button>
+                  <button onClick={()=>updateSection(sec.id,{bullets:[...(sec.bullets||[]),'']})} style={{fontSize:11,color:'#16A34A',background:'none',border:'none',cursor:'pointer',padding:'3px 0'}}>{t('addBullet')}</button>
                 </div>}
                 {sec.mode==='chips'&&<div>
                   <div style={{display:'flex',flexWrap:'wrap',gap:5,marginBottom:7}}>
@@ -440,10 +634,10 @@ function ContentPanel() {
                       </span>
                     ))}
                   </div>
-                  <ChipInput onAdd={val=>{if(val.trim())updateSection(sec.id,{chips:[...(sec.chips||[]),val.trim()]});}}/>
+                  <ChipInput t={t} onAdd={val=>{if(val.trim())updateSection(sec.id,{chips:[...(sec.chips||[]),val.trim()]});}}/>
                 </div>}
                 <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginTop:8,fontSize:11,color:'#6B7280'}}>
-                  Pair with next (2-col) <Toggle checked={sec.twoLeft} onChange={v=>updateSection(sec.id,{twoLeft:v})}/>
+                  {t('pairNext')} <Toggle checked={sec.twoLeft} onChange={v=>updateSection(sec.id,{twoLeft:v})}/>
                 </div>
               </div>
             )}
@@ -451,14 +645,14 @@ function ContentPanel() {
         ))}
       </PanelGroup>
 
-      <PanelGroup title="Footer">
+      <PanelGroup title={t('footer')}>
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:7}}>
-          <div><PLabel>Institution</PLabel><input value={card.footer?.institution||''} onChange={e=>updateFooter({institution:e.target.value})} style={inp} placeholder="Ministry of..."/></div>
-          <div><PLabel>Date</PLabel><input value={card.footer?.date||''} onChange={e=>updateFooter({date:e.target.value})} style={inp}/></div>
+          <div><PLabel>{t('institution')}</PLabel><input value={card.footer?.institution||''} onChange={e=>updateFooter({institution:e.target.value})} style={inp} placeholder={t('institutionPh')}/></div>
+          <div><PLabel>{t('date')}</PLabel><input value={card.footer?.date||''} onChange={e=>updateFooter({date:e.target.value})} style={inp}/></div>
         </div>
-        <PLabel>Badge Text</PLabel>
-        <input value={card.footer?.badge||''} onChange={e=>updateFooter({badge:e.target.value})} style={inp} placeholder="e.g. CONFIDENTIAL"/>
-        {[['showInst','Show institution'],['showDate','Show date'],['showBadge','Show badge']].map(([k,l])=>(
+        <PLabel>{t('badgeText')}</PLabel>
+        <input value={card.footer?.badge||''} onChange={e=>updateFooter({badge:e.target.value})} style={inp} placeholder={t('badgePh')}/>
+        {[['showInst',t('showInstitution')],['showDate',t('showDate')],['showBadge',t('showBadge')]].map(([k,l])=>(
           <div key={k} style={{display:'flex',alignItems:'center',justifyContent:'space-between',fontSize:11.5,color:'#374151',marginTop:6}}>
             {l} <Toggle checked={!!card.footer?.[k]} onChange={v=>updateFooter({[k]:v})}/>
           </div>
@@ -468,90 +662,185 @@ function ContentPanel() {
   );
 }
 
-function ChipInput({onAdd}){
+function ChipInput({onAdd,t}){
   const [v,setV]=useState('');
-  return <div style={{display:'flex',gap:5}}><input value={v} onChange={e=>setV(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){onAdd(v);setV('')}}} style={{...inp,flex:1}} placeholder="Add tag..."/><button onClick={()=>{onAdd(v);setV('');}} style={{height:30,padding:'0 9px',borderRadius:6,border:'none',backgroundColor:'#1B5E20',color:'white',fontSize:11,cursor:'pointer'}}>Add</button></div>;
+  return <div style={{display:'flex',gap:5}}><input value={v} onChange={e=>setV(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){onAdd(v);setV('')}}} style={{...inp,flex:1}} placeholder={t('addTagPh')}/><button onClick={()=>{onAdd(v);setV('');}} style={{height:30,padding:'0 9px',borderRadius:6,border:'none',backgroundColor:'#1B5E20',color:'white',fontSize:11,cursor:'pointer'}}>{t('add')}</button></div>;
 }
 
-// ─── DESIGN PANEL ────────────────────────────────────────────────────────────
+// ─── DESIGN PANEL ─────────────────────────────────────────────────────────────
 function DesignPanel() {
-  const { design, applyTheme, updateDesign } = useApp();
+  const { card, updateCard, design, applyTheme, updateDesign, uploadedFonts, addUploadedFont, removeUploadedFont, t } = useApp();
+  const d = design;
 
   return (
     <div style={{padding:'10px',overflowY:'auto',height:'100%',display:'flex',flexDirection:'column',gap:10}}>
-      <PanelGroup title="Theme Presets">
+      <PanelGroup title={t('themePresets')}>
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:7}}>
-          {Object.values(THEMES).map(t=>(
-            <div key={t.id} onClick={()=>applyTheme(t.id)} style={{borderRadius:9,overflow:'hidden',cursor:'pointer',border:`1.5px solid ${design.theme===t.id?t.accent:'#F3F4F6'}`,boxShadow:design.theme===t.id?`0 0 0 1px ${t.accent}`:'0 1px 4px rgba(0,0,0,0.07)',transition:'all .15s'}}>
-              <div style={{height:40,background:t.preview,position:'relative',overflow:'hidden'}}>
+          {Object.values(THEMES).map(th=>(
+            <div key={th.id} onClick={()=>applyTheme(th.id)} style={{borderRadius:9,overflow:'hidden',cursor:'pointer',border:`1.5px solid ${d.theme===th.id?th.accent:'#F3F4F6'}`,boxShadow:d.theme===th.id?`0 0 0 1px ${th.accent}`:'0 1px 4px rgba(0,0,0,0.07)',transition:'all .15s'}}>
+              <div style={{height:40,background:th.preview,position:'relative',overflow:'hidden'}}>
                 <div style={{position:'absolute',top:5,left:7,right:7}}>
                   <div style={{fontSize:5.5,color:'rgba(255,255,255,0.7)',letterSpacing:'0.1em',marginBottom:1}}>CATEGORY</div>
                   <div style={{fontSize:7.5,fontWeight:700,color:'white'}}>Card Title</div>
                 </div>
-                {design.theme===t.id&&<div style={{position:'absolute',top:4,right:4,width:12,height:12,borderRadius:'50%',backgroundColor:'white',display:'flex',alignItems:'center',justifyContent:'center'}}><div style={{width:7,height:7,borderRadius:'50%',backgroundColor:t.accent}}/></div>}
+                {d.theme===th.id&&<div style={{position:'absolute',top:4,right:4,width:12,height:12,borderRadius:'50%',backgroundColor:'white',display:'flex',alignItems:'center',justifyContent:'center'}}><div style={{width:7,height:7,borderRadius:'50%',backgroundColor:th.accent}}/></div>}
               </div>
-              <div style={{padding:'4px 7px',backgroundColor:'white',fontSize:9.5,fontWeight:600,color:'#374151'}}>{t.name}</div>
+              <div style={{padding:'4px 7px',backgroundColor:'white',fontSize:9.5,fontWeight:600,color:'#374151'}}>{th.name}</div>
             </div>
           ))}
         </div>
       </PanelGroup>
 
-      <PanelGroup title="Header Style">
-        <PLabel>Decorative Shape</PLabel>
+      <PanelGroup title={t('headerStyle')}>
+        <PLabel>{t('decorativeShape')}</PLabel>
         <div style={{display:'flex',gap:5,flexWrap:'wrap',marginBottom:8}}>
           {['none','blob','wave','triangle','arch'].map(sh=>(
-            <button key={sh} onClick={()=>updateDesign({shape:sh})} style={{padding:'3px 9px',borderRadius:5,border:`1.5px solid ${design.shape===sh?'#1B5E20':'#E5E7EB'}`,backgroundColor:design.shape===sh?'#F0FDF4':'white',color:design.shape===sh?'#1B5E20':'#6B7280',fontSize:10.5,fontWeight:design.shape===sh?600:400,cursor:'pointer',textTransform:'capitalize'}}>{sh}</button>
+            <button key={sh} onClick={()=>updateDesign({shape:sh})} style={{padding:'3px 9px',borderRadius:5,border:`1.5px solid ${d.shape===sh?'#1B5E20':'#E5E7EB'}`,backgroundColor:d.shape===sh?'#F0FDF4':'white',color:d.shape===sh?'#1B5E20':'#6B7280',fontSize:10.5,fontWeight:d.shape===sh?600:400,cursor:'pointer',textTransform:'capitalize'}}>{sh}</button>
           ))}
         </div>
-        <PLabel>Shape Opacity</PLabel>
-        <SRow val={Math.round(design.shapeOpacity*100)} min={0} max={40} unit="%" onChange={v=>updateDesign({shapeOpacity:v/100})}/>
+        <PLabel>{t('shapeOpacity')}</PLabel>
+        <SRow val={Math.round(d.shapeOpacity*100)} min={0} max={40} unit="%" onChange={v=>updateDesign({shapeOpacity:v/100})}/>
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginTop:6}}>
-          <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',fontSize:11,color:'#374151'}}>Cat. Label <Toggle checked={design.showCatLabel} onChange={v=>updateDesign({showCatLabel:v})}/></div>
-          <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',fontSize:11,color:'#374151'}}>Ref Code <Toggle checked={design.showRefCode} onChange={v=>updateDesign({showRefCode:v})}/></div>
+          <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',fontSize:11,color:'#374151'}}>{t('catLabelToggle')} <Toggle checked={d.showCatLabel} onChange={v=>updateDesign({showCatLabel:v})}/></div>
+          <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',fontSize:11,color:'#374151'}}>{t('refCodeToggle')} <Toggle checked={d.showRefCode} onChange={v=>updateDesign({showRefCode:v})}/></div>
         </div>
-        <PLabel>Title Size</PLabel>
-        <Seg opts={[['medium','M'],['large','L'],['extra-large','XL']]} val={design.titleSize} onChange={v=>updateDesign({titleSize:v})}/>
+        <PLabel>{t('titleSize')}</PLabel>
+        <Seg opts={[['medium',t('sizeM')],['large',t('sizeL')],['extra-large',t('sizeXL')]]} val={d.titleSize} onChange={v=>updateDesign({titleSize:v})}/>
       </PanelGroup>
 
-      <PanelGroup title="Colors">
+      <PanelGroup title={t('colors')}>
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8}}>
-          {[['headerBg','Header BG'],['headerText','Header Text'],['accent','Accent'],['bodyBg','Body BG'],['bodyText','Body Text'],['chipBg','Tag BG']].map(([k,l])=>(
+          {[['headerBg',t('headerBg')],['headerText',t('headerText')],['accent',t('accentColor')],['bodyBg',t('bodyBg')],['bodyText',t('bodyText')],['chipBg',t('tagBg')]].map(([k,l])=>(
             <div key={k}>
               <PLabel>{l}</PLabel>
               <div style={{display:'flex',alignItems:'center',gap:6}}>
-                <input type="color" value={design[k]?.startsWith('#')?design[k]:'#1B5E20'} onChange={e=>updateDesign({[k]:e.target.value})} style={{width:26,height:26,borderRadius:'50%',border:'2px solid #E5E7EB'}}/>
-                <input type="text" value={design[k]||''} onChange={e=>updateDesign({[k]:e.target.value})} style={{...inp,flex:1,fontSize:10.5,fontFamily:'monospace',height:26,marginBottom:0}}/>
+                <input type="color" value={d[k]?.startsWith('#')?d[k]:'#1B5E20'} onChange={e=>updateDesign({[k]:e.target.value})} style={{width:26,height:26,borderRadius:'50%',border:'2px solid #E5E7EB'}}/>
+                <input type="text" value={d[k]||''} onChange={e=>updateDesign({[k]:e.target.value})} style={{...inp,flex:1,fontSize:10.5,fontFamily:'monospace',height:26,marginBottom:0}}/>
               </div>
             </div>
           ))}
         </div>
       </PanelGroup>
 
-      <PanelGroup title="Typography">
-        <PLabel>Font Family</PLabel>
-        <select value={design.fontFamily} onChange={e=>updateDesign({fontFamily:e.target.value})} style={{...inp,cursor:'pointer',marginBottom:6}}>
+      <PanelGroup title={t('typography')}>
+        <PLabel>{t('fontFamily')}</PLabel>
+        <select value={d.fontFamily} onChange={e=>updateDesign({fontFamily:e.target.value})} style={{...inp,cursor:'pointer',marginBottom:6}}>
           {['Inter','IBM Plex Sans','Playfair Display','Cairo','Tajawal'].map(f=><option key={f} value={f}>{f}</option>)}
+          {uploadedFonts.length > 0 && <option disabled>── Custom ──</option>}
+          {uploadedFonts.map(f=><option key={f} value={f}>{f}</option>)}
         </select>
-        <PLabel>Title Weight</PLabel>
-        <Seg opts={[[700,'Bold'],[900,'Black']]} val={design.titleWeight} onChange={v=>updateDesign({titleWeight:+v})}/>
-        <PLabel>Body Line Height</PLabel>
-        <SRow val={design.lineHeight} min={1.2} max={2.0} step={0.1} unit="x" onChange={v=>updateDesign({lineHeight:+v})} fmt={v=>(+v).toFixed(1)}/>
-        <PLabel>Section Spacing (px)</PLabel>
-        <SRow val={design.sectionSpacing} min={12} max={56} unit="px" onChange={v=>updateDesign({sectionSpacing:+v})}/>
-        <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',fontSize:11.5,color:'#374151',marginTop:6}}>RTL Layout <Toggle checked={design.rtl} onChange={v=>updateDesign({rtl:v})}/></div>
+        <PLabel>{t('titleWeight')}</PLabel>
+        <Seg opts={[[700,t('bold')],[900,t('black')]]} val={d.titleWeight} onChange={v=>updateDesign({titleWeight:+v})}/>
+        <PLabel>{t('bodyLineHeight')}</PLabel>
+        <SRow val={d.lineHeight} min={1.2} max={2.0} step={0.1} unit="x" onChange={v=>updateDesign({lineHeight:+v})} fmt={v=>(+v).toFixed(1)}/>
+        <PLabel>{t('sectionSpacing')}</PLabel>
+        <SRow val={d.sectionSpacing} min={8} max={60} unit="px" onChange={v=>updateDesign({sectionSpacing:+v})}/>
+        <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',fontSize:11.5,color:'#374151',marginTop:6}}>{t('rtlLayout')} <Toggle checked={d.rtl} onChange={v=>updateDesign({rtl:v})}/></div>
+      </PanelGroup>
+
+      <PanelGroup title={t('customFonts')}>
+        {uploadedFonts.length > 0 && (
+          <div style={{display:'flex',flexWrap:'wrap',gap:5,marginBottom:8}}>
+            {uploadedFonts.map(name=>(
+              <div key={name} style={{display:'flex',alignItems:'center',gap:4,backgroundColor:'#F0FDF4',border:'1px solid #D1FAE5',borderRadius:5,padding:'3px 8px'}}>
+                <span style={{fontSize:10.5,color:'#1B5E20',fontFamily:`'${name}',system-ui`}}>{name}</span>
+                <button onClick={()=>removeUploadedFont(name)} title={t('removeFont')} style={{background:'none',border:'none',cursor:'pointer',color:'#9CA3AF',fontSize:13,padding:0,lineHeight:1}}>×</button>
+              </div>
+            ))}
+          </div>
+        )}
+        <label style={{display:'flex',alignItems:'center',justifyContent:'center',gap:6,cursor:'pointer',height:34,borderRadius:7,border:'1.5px dashed #D1FAE5',backgroundColor:'#F0FDF4',fontSize:11.5,color:'#16A34A',fontWeight:600}}>
+          + {t('uploadFont')}
+          <input type="file" accept=".ttf,.otf,.woff,.woff2" style={{display:'none'}} onChange={async e=>{
+            const file = e.target.files?.[0]; if(!file) return;
+            const fontName = file.name.replace(/\.[^/.]+$/, '').replace(/[^a-zA-Z0-9\s\-_]/g,'').trim() || 'Custom Font';
+            const reader = new FileReader();
+            reader.onload = ev => addUploadedFont(fontName, ev.target.result);
+            reader.readAsDataURL(file);
+            e.target.value = '';
+          }}/>
+        </label>
+      </PanelGroup>
+
+      {/* ── CARD LOGO ── */}
+      <PanelGroup title={t('cardLogo')}>
+        {card.logo?.url ? (
+          <div style={{display:'flex',alignItems:'center',gap:10,marginBottom:8,padding:'8px',backgroundColor:'#F9FAFB',borderRadius:7,border:'1px solid #E5E7EB'}}>
+            <img src={card.logo.url} style={{height:44,width:'auto',maxWidth:100,objectFit:'contain',borderRadius:5,background:'white',padding:2,border:'1px solid #E5E7EB'}} alt="logo"/>
+            <div style={{flex:1}}>
+              <div style={{fontSize:10.5,color:'#374151',fontWeight:600,marginBottom:2}}>Logo uploaded</div>
+              <button onClick={()=>updateCard({logo:{...card.logo,url:null}})} style={{fontSize:10.5,color:'#DC2626',background:'none',border:'none',cursor:'pointer',padding:0,fontWeight:500}}>✕ {t('removeLogo')}</button>
+            </div>
+          </div>
+        ) : (
+          <label style={{display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',gap:4,height:60,borderRadius:8,border:'1.5px dashed #D1FAE5',background:'#F0FDF4',cursor:'pointer',marginBottom:8}}>
+            <span style={{fontSize:20}}>🖼</span>
+            <span style={{fontSize:11,color:'#16A34A',fontWeight:600}}>{t('uploadLogoImg')}</span>
+            <input type="file" accept="image/*" style={{display:'none'}} onChange={e=>{
+              const file=e.target.files?.[0]; if(!file) return;
+              const reader=new FileReader();
+              reader.onload=ev=>updateCard({logo:{...(card.logo||{position:'header-tr',size:40}),url:ev.target.result}});
+              reader.readAsDataURL(file); e.target.value='';
+            }}/>
+          </label>
+        )}
+        {card.logo?.url && (<>
+          <PLabel>{t('logoPosition')}</PLabel>
+          <div style={{display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:5,marginBottom:8}}>
+            {[['header-tl',t('logoPosHeaderL')],['header-tr',t('logoPosHeaderR')],['body-tr',t('logoPosBodyTR')],['footer-l',t('logoPosFootL')],['footer-r',t('logoPosFootR')]].map(([pos,lbl])=>(
+              <button key={pos} onClick={()=>updateCard({logo:{...card.logo,position:pos}})}
+                style={{padding:'5px 2px',borderRadius:6,border:`1.5px solid ${card.logo.position===pos?'#1B5E20':'#E5E7EB'}`,background:card.logo.position===pos?'#F0FDF4':'white',fontSize:9,color:card.logo.position===pos?'#1B5E20':'#6B7280',cursor:'pointer',fontWeight:card.logo.position===pos?700:400,textAlign:'center'}}>
+                {lbl}
+              </button>
+            ))}
+          </div>
+          <PLabel>{t('logoSize')}</PLabel>
+          <SRow val={card.logo.size||40} min={20} max={80} unit="px" onChange={v=>updateCard({logo:{...card.logo,size:+v}})}/>
+        </>)}
+      </PanelGroup>
+
+      <PanelGroup title={t('cardAppearance')}>
+        <PLabel>{t('cornerRadius')}</PLabel>
+        <SRow val={d.cornerRadius??18} min={0} max={32} unit="px" onChange={v=>updateDesign({cornerRadius:+v})}/>
+        <PLabel>{t('cardShadow')}</PLabel>
+        <Seg opts={[['none',t('shadowNone')],['low',t('shadowLow')],['medium',t('shadowMed')],['high',t('shadowHigh')]]} val={d.shadowLevel||'medium'} onChange={v=>updateDesign({shadowLevel:v})}/>
+        <PLabel>{t('bgPattern')}</PLabel>
+        <Seg opts={[['none',t('patNone')],['dots',t('patDots')],['grid',t('patGrid')],['lines',t('patLines')]]} val={d.bgPattern||'none'} onChange={v=>updateDesign({bgPattern:v})}/>
+        <PLabel>{t('sectionLabelStyle')}</PLabel>
+        <Seg opts={[['plain',t('lblPlain')],['badge',t('lblBadge')],['pill',t('lblPill')],['line',t('lblLine')]]} val={d.sectionLabelStyle||'plain'} onChange={v=>updateDesign({sectionLabelStyle:v})}/>
+        <PLabel>{t('cardBorder')}</PLabel>
+        <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,alignItems:'flex-end'}}>
+          <div>
+            <PLabel>{t('borderWidth')}</PLabel>
+            <SRow val={d.cardBorderWidth||0} min={0} max={6} unit="px" onChange={v=>updateDesign({cardBorderWidth:+v})}/>
+          </div>
+          <div>
+            <PLabel>{t('borderColor')}</PLabel>
+            <div style={{display:'flex',alignItems:'center',gap:5,marginBottom:6}}>
+              <input type="color" value={d.cardBorderColor||'#E5E7EB'} onChange={e=>updateDesign({cardBorderColor:e.target.value})} style={{width:26,height:26,borderRadius:'50%',border:'2px solid #E5E7EB'}}/>
+              <input type="text" value={d.cardBorderColor||'#E5E7EB'} onChange={e=>updateDesign({cardBorderColor:e.target.value})} style={{...inp,flex:1,fontSize:10,fontFamily:'monospace',height:26,marginBottom:0}}/>
+            </div>
+          </div>
+        </div>
       </PanelGroup>
     </div>
   );
 }
 
-// ─── LAYOUT PANEL ────────────────────────────────────────────────────────────
+// ─── LAYOUT PANEL ─────────────────────────────────────────────────────────────
 function LayoutPanel() {
-  const { layout, updateLayout } = useApp();
-  const orients = [['portrait-a4','Portrait A4','210×297mm'],['landscape-a4','Landscape A4','297×210mm'],['16:9','16:9 Wide','1280×720'],['square','Square 1:1','1:1']];
+  const { layout, updateLayout, t } = useApp();
+  const orients = [
+    ['portrait-a4',t('orientPortrait'),'210×297mm'],
+    ['landscape-a4',t('orientLandscape'),'297×210mm'],
+    ['16:9',t('orient169'),'1280×720'],
+    ['square',t('orientSquare'),'800×800'],
+    ['mobile-story',t('orientMobile'),'390×844'],
+  ];
   return (
     <div style={{padding:'10px',overflowY:'auto',height:'100%',display:'flex',flexDirection:'column',gap:10}}>
-      <PanelGroup title="Card Orientation">
-        <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:7}}>
+      <PanelGroup title={t('cardOrientation')}>
+        <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(120px,1fr))',gap:7}}>
           {orients.map(([id,name,sub])=>(
             <button key={id} onClick={()=>updateLayout({orientation:id})} style={{padding:'9px 7px',borderRadius:8,border:`1.5px solid ${layout.orientation===id?'#1B5E20':'#E5E7EB'}`,backgroundColor:layout.orientation===id?'#F0FDF4':'white',cursor:'pointer',textAlign:'center',transition:'all .15s'}}>
               <div style={{fontSize:11,fontWeight:600,color:layout.orientation===id?'#1B5E20':'#374151'}}>{name}</div>
@@ -560,10 +849,10 @@ function LayoutPanel() {
           ))}
         </div>
       </PanelGroup>
-      <PanelGroup title="Spacing Preset">
-        <Seg opts={[['compact','Compact'],['balanced','Balanced'],['airy','Airy']]} val={layout.spacing} onChange={v=>{
+      <PanelGroup title={t('spacingPreset')}>
+        <Seg opts={[['compact',t('compact')],['balanced',t('balanced')],['airy',t('airy')]]} val={layout.spacing} onChange={v=>{
           const pads={compact:{h:28,b:28,f:14},balanced:{h:40,b:40,f:22},airy:{h:52,b:52,f:30}};
-          updateLayout({spacing:v, padding:pads[v]||pads.balanced});
+          updateLayout({spacing:v,padding:pads[v]||pads.balanced});
         }}/>
       </PanelGroup>
     </div>
@@ -572,96 +861,173 @@ function LayoutPanel() {
 
 // ─── EXPORT PANEL ─────────────────────────────────────────────────────────────
 function ExportPanel({ cardRef }) {
-  const { card } = useApp();
+  const { card, design, layout, saveAsTemplate, t } = useApp();
   const [loading, setLoading] = useState(null);
   const [done, setDone] = useState(null);
   const [scale, setScale] = useState(2);
-  const [prev, setPrev] = useState(null);
   const [err, setErr] = useState(null);
+  const [previewZoom, setPreviewZoom] = useState(30);
+  const [showSaveTpl, setShowSaveTpl] = useState(false);
+  const [tplName, setTplName] = useState('');
   const fname = (card.title||'executive-card').replace(/[^a-z0-9]/gi,'-').toLowerCase();
+  const dims = CARD_DIMS[layout.orientation] || CARD_DIMS['portrait-a4'];
 
-  const getEl = ()=>cardRef?.current||document.querySelector('.card-root');
+  // Auto-fit preview zoom when orientation changes
+  useEffect(()=>{
+    // panel content width ~256px; fit card inside it
+    const fitPct = Math.floor(256 / dims.w * 100);
+    setPreviewZoom(Math.min(fitPct, 100));
+  },[layout.orientation]);
+
+  // Capture the card cleanly by cloning it into a fresh off-screen div.
+  // This bypasses ALL parent CSS issues: transform, visibility, overflow, willChange.
+  const captureEl = async (captureScale) => {
+    await document.fonts.ready;
+    const el = cardRef?.current;
+    if (!el) throw new Error('Card element not found. Try switching to the Preview tab first.');
+
+    // Off-screen clean wrapper – no transforms, no visibility:hidden, no overflow:hidden
+    const wrap = document.createElement('div');
+    Object.assign(wrap.style, {
+      position: 'fixed', top: '0', left: `-${dims.w + 400}px`,
+      width: dims.w + 'px', height: dims.h + 'px',
+      overflow: 'visible', zIndex: '-1', pointerEvents: 'none',
+      background: '#ffffff',
+    });
+    document.body.appendChild(wrap);
+
+    // Deep-clone the card element and reset any transform/visibility overrides
+    const clone = el.cloneNode(true);
+    Object.assign(clone.style, {
+      transform: 'none', visibility: 'visible', opacity: '1',
+      position: 'static', margin: '0', flexShrink: '0',
+    });
+    wrap.appendChild(clone);
+
+    try {
+      return await html2canvas(clone, {
+        scale: captureScale, useCORS: true,
+        backgroundColor: '#ffffff', logging: false,
+        width: dims.w, height: dims.h, x: 0, y: 0,
+      });
+    } finally {
+      document.body.removeChild(wrap);
+    }
+  };
 
   const run = async (fn, key) => {
-    const el = getEl(); if(!el){setErr('Card not found');return;}
+    if(!cardRef?.current){setErr('Card element not found. Try switching to the Preview tab first.');return;}
     setLoading(key); setErr(null);
-    try { await fn(el); setDone(key); setTimeout(()=>setDone(null),3000); }
+    try { await fn(); setDone(key); setTimeout(()=>setDone(null),3000); }
     catch(e){ console.error(e); setErr(e.message||'Export failed'); }
     finally { setLoading(null); }
   };
 
-  useEffect(()=>{
-    const t = setTimeout(async()=>{
-      const el = getEl();
-      if(!el||!window.html2canvas) return;
-      try {
-        await document.fonts.ready;
-        const c = await html2canvas(el,{scale:0.5,useCORS:true,logging:false,backgroundColor:'#fff'});
-        setPrev(c.toDataURL('image/png'));
-      } catch(e){}
-    }, 600);
-    return ()=>clearTimeout(t);
-  },[]);
-
-  const exportPNG = async el => {
-    await document.fonts.ready;
-    const c = await html2canvas(el,{scale,useCORS:true,backgroundColor:'#fff',logging:false});
+  const exportPNG = async () => {
+    const c = await captureEl(scale);
     c.toBlob(blob=>{const u=URL.createObjectURL(blob);const a=document.createElement('a');a.download=fname+'.png';a.href=u;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);},'image/png');
   };
 
-  const exportPDF = async el => {
-    await document.fonts.ready;
-    const c = await html2canvas(el,{scale:2,useCORS:true,backgroundColor:'#fff',logging:false});
-    const img = c.toDataURL('image/png');
+  const exportPDF = async () => {
+    const c = await captureEl(2);
+    const img = c.toDataURL('image/jpeg', 0.95);
     const {jsPDF} = window.jspdf;
-    const pdf = new jsPDF({orientation:'p',unit:'mm',format:'a4'});
-    pdf.addImage(img,'PNG',0,0,210,297);
+    const MM = 25.4 / 96;
+    const wMm = Math.round(dims.w * MM * 10) / 10;
+    const hMm = Math.round(dims.h * MM * 10) / 10;
+    const isLand = dims.w > dims.h;
+    const pdf = new jsPDF({ orientation: isLand ? 'landscape' : 'portrait', unit: 'mm', format: [wMm, hMm] });
+    pdf.addImage(img, 'JPEG', 0, 0, wMm, hMm);
     pdf.save(fname+'.pdf');
   };
 
-  const copyClip = async el => {
-    await document.fonts.ready;
-    const c = await html2canvas(el,{scale:2,useCORS:true,backgroundColor:'#fff',logging:false});
+  const copyClip = async () => {
+    const c = await captureEl(2);
     c.toBlob(async blob=>{
       try { await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]); }
       catch { const u=URL.createObjectURL(blob);const a=document.createElement('a');a.download=fname+'.png';a.href=u;a.click(); }
     },'image/png');
   };
 
+  const pScale = previewZoom / 100;
+  const fitPct = Math.min(Math.floor(256 / dims.w * 100), 100);
+
   return (
     <div style={{padding:'10px',overflowY:'auto',height:'100%',display:'flex',flexDirection:'column',gap:10}}>
-      {prev&&<PanelGroup title="Preview"><div style={{borderRadius:7,overflow:'hidden',boxShadow:'0 2px 8px rgba(0,0,0,0.1)'}}><img src={prev} alt="preview" style={{width:'100%',display:'block'}}/></div></PanelGroup>}
-      <PanelGroup title="PNG Export">
-        <PLabel>Scale</PLabel>
+
+      {/* ── LIVE PREVIEW ── */}
+      <PanelGroup title={t('livePreview')}>
+        <div style={{display:'flex',alignItems:'center',gap:4,marginBottom:8}}>
+          <button onClick={()=>setPreviewZoom(z=>Math.max(10,z-10))} style={zBtnSt}>−</button>
+          <button onClick={()=>setPreviewZoom(fitPct)} style={{...zBtnSt,flex:1,fontSize:10}}>{t('previewZoomFit')} {previewZoom}%</button>
+          <button onClick={()=>setPreviewZoom(z=>Math.min(150,z+10))} style={zBtnSt}>+</button>
+        </div>
+        {/* Clipping wrapper sized to the scaled card */}
+        <div style={{width:'100%',overflow:'hidden',borderRadius:7,border:'1px solid #F3F4F6',background:'#F0F2F5',display:'flex',justifyContent:'center',padding:8}}>
+          <div style={{width:dims.w*pScale,height:dims.h*pScale,position:'relative',flexShrink:0,overflow:'hidden',borderRadius:4}}>
+            <div style={{position:'absolute',top:0,left:0,transformOrigin:'top left',transform:`scale(${pScale})`}}>
+              <CardPreview card={card} design={design} orientation={layout.orientation}/>
+            </div>
+          </div>
+        </div>
+      </PanelGroup>
+
+      {/* ── PNG ── */}
+      <PanelGroup title={t('pngExport')}>
+        <PLabel>{t('scaleLabel')}</PLabel>
         <Seg opts={[[2,'2x HD'],[3,'3x 2K'],[4,'4x 4K']]} val={scale} onChange={v=>setScale(+v)}/>
-        <ExBtn label="Export PNG" color="#1B5E20" loading={loading==='png'} done={done==='png'} onClick={()=>run(exportPNG,'png')}/>
+        <ExBtn label={t('exportPNG')} color="#1B5E20" loading={loading==='png'} done={done==='png'} onClick={()=>run(exportPNG,'png')} t={t}/>
       </PanelGroup>
-      <PanelGroup title="PDF Export">
-        <ExBtn label="Export PDF" color="#1565C0" loading={loading==='pdf'} done={done==='pdf'} onClick={()=>run(exportPDF,'pdf')}/>
+
+      {/* ── PDF ── */}
+      <PanelGroup title={t('pdfExport')}>
+        <div style={{fontSize:10,color:'#9CA3AF',marginBottom:6}}>{dims.w}×{dims.h}px → {Math.round(dims.w*25.4/96)}×{Math.round(dims.h*25.4/96)}mm</div>
+        <ExBtn label={t('exportPDF')} color="#1565C0" loading={loading==='pdf'} done={done==='pdf'} onClick={()=>run(exportPDF,'pdf')} t={t}/>
       </PanelGroup>
-      <PanelGroup title="Quick Actions">
-        <ExBtn label={done==='copy'?'Copied!':'Copy to Clipboard'} color="#7C3AED" outline loading={loading==='copy'} done={done==='copy'} onClick={()=>run(copyClip,'copy')}/>
+
+      {/* ── SAVE AS TEMPLATE ── */}
+      <PanelGroup title={t('saveAsTemplate')}>
+        {!showSaveTpl ? (
+          <ExBtn label={t('saveAsTemplate')} color="#7C3AED" outline onClick={()=>{setShowSaveTpl(true);setTplName(card.title||'');}} t={t}/>
+        ) : (
+          <div>
+            <PLabel>{t('templateName')}</PLabel>
+            <input value={tplName} onChange={e=>setTplName(e.target.value)} style={{...inp,marginBottom:7}} placeholder={card.title||'My Template'}/>
+            <div style={{display:'flex',gap:5}}>
+              <button onClick={()=>{saveAsTemplate(tplName||card.title||'My Template');setShowSaveTpl(false);setTplName('');setDone('tpl');setTimeout(()=>setDone(null),3000);}} style={{flex:2,height:32,borderRadius:7,border:'none',background:'#7C3AED',color:'white',fontSize:11.5,fontWeight:600,cursor:'pointer'}}>{t('save')}</button>
+              <button onClick={()=>setShowSaveTpl(false)} style={{flex:1,height:32,borderRadius:7,border:'1px solid #E5E7EB',background:'white',color:'#6B7280',fontSize:11.5,cursor:'pointer'}}>{t('cancel')}</button>
+            </div>
+            {done==='tpl'&&<div style={{marginTop:6,fontSize:11,color:'#16A34A',textAlign:'center',fontWeight:600}}>✓ {t('templateSaved')}</div>}
+          </div>
+        )}
       </PanelGroup>
+
+      {/* ── CLIPBOARD ── */}
+      <PanelGroup title={t('quickActions')}>
+        <ExBtn label={done==='copy'?t('copied'):t('copyClipboard')} color="#7C3AED" outline loading={loading==='copy'} done={done==='copy'} onClick={()=>run(copyClip,'copy')} t={t}/>
+      </PanelGroup>
+
       {err&&<div style={{padding:'9px 11px',backgroundColor:'#FEF2F2',border:'1px solid #FCA5A5',borderRadius:7,fontSize:11,color:'#DC2626'}}>{err}</div>}
     </div>
   );
 }
+const zBtnSt = {width:30,height:26,borderRadius:5,border:'1px solid #E5E7EB',background:'white',color:'#374151',fontSize:15,cursor:'pointer',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0};
 
-const ExBtn=({label,onClick,color,outline,loading,done})=>(
+const ExBtn=({label,onClick,color,outline,loading,done,t})=>(
   <button onClick={onClick} disabled={loading} style={{width:'100%',height:34,borderRadius:7,border:outline?`1.5px solid ${color}`:'none',background:outline?'white':loading?'#E5E7EB':done?'#16A34A':color,color:outline?color:'white',fontSize:12,fontWeight:600,cursor:loading?'not-allowed':'pointer',display:'flex',alignItems:'center',justifyContent:'center',gap:6,transition:'all .2s',opacity:loading?.7:1}}>
-    {loading?'Exporting…':label}
+    {loading?t('exporting'):label}
   </button>
 );
 
-// ─── RIGHT PANEL ─────────────────────────────────────────────────────────────
-function RightPanel({ cardRef }) {
-  const { activePanel, setActivePanel } = useApp();
-  const tabs = [['content','Content'],['design','Design'],['layout','Layout'],['export','Export']];
+// ─── RIGHT PANEL ──────────────────────────────────────────────────────────────
+function RightPanel({ cardRef, mobile=false }) {
+  const { activePanel, setActivePanel, t } = useApp();
+  const tabs = [['content',t('content')],['design',t('design')],['layout',t('layout')],['export',t('export')]];
   return (
-    <div style={{width:306,backgroundColor:'#F8F9FA',borderLeft:'1px solid #E5E7EB',display:'flex',flexDirection:'column',height:'100%',flexShrink:0}}>
+    <div style={{width:mobile?'100%':306,backgroundColor:'#F8F9FA',borderLeft:mobile?'none':'1px solid #E5E7EB',display:'flex',flexDirection:'column',height:'100%',flexShrink:0}}>
       <div style={{display:'flex',backgroundColor:'white',borderBottom:'1px solid #E5E7EB',padding:'5px 7px 0',gap:2}}>
         {tabs.map(([id,label])=>(
-          <button key={id} onClick={()=>setActivePanel(id)} style={{flex:1,height:34,borderRadius:'6px 6px 0 0',border:'none',borderBottom:`2px solid ${activePanel===id?'#1B5E20':'transparent'}`,backgroundColor:activePanel===id?'#F0FDF4':'transparent',color:activePanel===id?'#1B5E20':'#6B7280',fontSize:11,fontWeight:activePanel===id?700:500,cursor:'pointer',transition:'all .15s'}}>{label}</button>
+          <button key={id} onClick={()=>setActivePanel(id)} style={{flex:1,height:36,borderRadius:'6px 6px 0 0',border:'none',borderBottom:`2px solid ${activePanel===id?'#1B5E20':'transparent'}`,backgroundColor:activePanel===id?'#F0FDF4':'transparent',color:activePanel===id?'#1B5E20':'#6B7280',fontSize:11,fontWeight:activePanel===id?700:500,cursor:'pointer',transition:'all .15s'}}>{label}</button>
         ))}
       </div>
       <div style={{flex:1,overflow:'hidden',minHeight:0}}>
@@ -676,52 +1042,110 @@ function RightPanel({ cardRef }) {
 
 // ─── TEMPLATE MODAL ───────────────────────────────────────────────────────────
 function TemplateModal() {
-  const { setShowTemplates, newFromTemplate } = useApp();
+  const { setShowTemplates, newFromTemplate, userTemplates, useUserTemplate, deleteUserTemplate, updateUserTemplate, renameUserTemplate, t } = useApp();
   const [cat, setCat] = useState('All');
   const [search, setSearch] = useState('');
   const [hov, setHov] = useState(null);
-  const cats = ['All','Strategy','Reporting','Performance','Operations'];
-  const filtered = TEMPLATES.filter(t=>(cat==='All'||t.cat===cat)&&(!search||t.name.toLowerCase().includes(search.toLowerCase())));
+  const [editingId, setEditingId] = useState(null);
+  const [editingName, setEditingName] = useState('');
+  const [updatedId, setUpdatedId] = useState(null);
+
+  const CAT_LABELS = {'All':t('catAll'),'Strategy':t('catStrategy'),'Reporting':t('catReporting'),'Performance':t('catPerformance'),'Operations':t('catOperations'),'Mobile':t('catMobile'),'MyTemplates':t('catMyTemplates')};
+  const cats = ['All','Strategy','Reporting','Performance','Operations','Mobile','MyTemplates'];
+
+  const isMyTemplates = cat === 'MyTemplates';
+
+  const filtered = isMyTemplates
+    ? userTemplates.filter(tp=>!search||tp.name.toLowerCase().includes(search.toLowerCase()))
+    : TEMPLATES.filter(tp=>(cat==='All'||tp.cat===cat)&&(!search||tp.name.toLowerCase().includes(search.toLowerCase())));
 
   return (
-    <div className="fade-in" style={{position:'fixed',inset:0,zIndex:9000,display:'flex',alignItems:'center',justifyContent:'center',backgroundColor:'rgba(0,0,0,0.52)',backdropFilter:'blur(6px)'}} onClick={()=>setShowTemplates(false)}>
-      <div className="modal-enter" onClick={e=>e.stopPropagation()} style={{width:820,maxWidth:'95vw',maxHeight:'90vh',backgroundColor:'white',borderRadius:18,overflow:'hidden',display:'flex',flexDirection:'column',boxShadow:'0 32px 80px rgba(0,0,0,0.26)'}}>
-        {/* Header */}
+    <div className="fade-in" style={{position:'fixed',inset:0,zIndex:9000,display:'flex',alignItems:'center',justifyContent:'center',backgroundColor:'rgba(0,0,0,0.52)',backdropFilter:'blur(6px)',padding:'12px'}} onClick={()=>setShowTemplates(false)}>
+      <div className="modal-enter" onClick={e=>e.stopPropagation()} style={{width:860,maxWidth:'100%',maxHeight:'92vh',backgroundColor:'white',borderRadius:18,overflow:'hidden',display:'flex',flexDirection:'column',boxShadow:'0 32px 80px rgba(0,0,0,0.26)'}}>
         <div style={{padding:'22px 26px 18px',borderBottom:'1px solid #F3F4F6',position:'relative',overflow:'hidden'}}>
-          <div style={{position:'absolute',top:0,right:0,width:180,height:180,borderRadius:'50%',background:'radial-gradient(circle,rgba(27,94,32,0.06) 0%,transparent 70%)',pointerEvents:'none'}}/>
-          <div style={{display:'flex',alignItems:'flex-start',justifyContent:'space-between'}}>
+          <div style={{display:'flex',alignItems:'flex-start',justifyContent:'space-between',flexWrap:'wrap',gap:10}}>
             <div>
-              <h2 style={{fontSize:20,fontWeight:800,color:'#111827',letterSpacing:'-0.02em',margin:0}}>Choose a Template</h2>
-              <p style={{fontSize:12.5,color:'#6B7280',marginTop:3}}>Select a template to start with pre-filled content.</p>
+              <h2 style={{fontSize:20,fontWeight:800,color:'#111827',letterSpacing:'-0.02em',margin:0}}>{t('chooseTemplate')}</h2>
+              <p style={{fontSize:12.5,color:'#6B7280',marginTop:3}}>{t('templateSubtitle')}</p>
             </div>
-            <button onClick={()=>setShowTemplates(false)} style={{width:30,height:30,borderRadius:'50%',border:'1px solid #E5E7EB',background:'white',cursor:'pointer',fontSize:14,color:'#6B7280'}}>✕</button>
+            <button onClick={()=>setShowTemplates(false)} style={{width:30,height:30,borderRadius:'50%',border:'1px solid #E5E7EB',background:'white',cursor:'pointer',fontSize:14,color:'#6B7280',flexShrink:0}}>✕</button>
           </div>
           <div style={{display:'flex',gap:8,marginTop:14,alignItems:'center',flexWrap:'wrap'}}>
-            <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search templates..." autoFocus style={{flex:'1 1 140px',height:34,padding:'0 12px',fontSize:12.5,borderRadius:8,border:'1px solid #E5E7EB',outline:'none',background:'#F9FAFB',color:'#374151'}}/>
-            {cats.map(c=><button key={c} onClick={()=>setCat(c)} style={{height:32,padding:'0 12px',borderRadius:7,border:'none',background:cat===c?'#1B5E20':'#F3F4F6',color:cat===c?'white':'#6B7280',fontSize:11.5,fontWeight:cat===c?600:400,cursor:'pointer',whiteSpace:'nowrap'}}>{c}</button>)}
+            <input value={search} onChange={e=>setSearch(e.target.value)} placeholder={t('searchTemplates')} autoFocus style={{flex:'1 1 140px',height:34,padding:'0 12px',fontSize:12.5,borderRadius:8,border:'1px solid #E5E7EB',outline:'none',background:'#F9FAFB',color:'#374151'}}/>
+            <div style={{display:'flex',gap:5,flexWrap:'wrap'}}>
+              {cats.map(c=>(
+                <button key={c} onClick={()=>setCat(c)} style={{height:32,padding:'0 12px',borderRadius:7,border:'none',background:cat===c?(c==='MyTemplates'?'#7C3AED':'#1B5E20'):'#F3F4F6',color:cat===c?'white':'#6B7280',fontSize:11.5,fontWeight:cat===c?600:400,cursor:'pointer',whiteSpace:'nowrap',display:'flex',alignItems:'center',gap:4}}>
+                  {CAT_LABELS[c]}
+                  {c==='MyTemplates'&&userTemplates.length>0&&<span style={{fontSize:9,backgroundColor:cat===c?'rgba(255,255,255,0.3)':'#E5E7EB',borderRadius:10,padding:'1px 5px'}}>{userTemplates.length}</span>}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
-        {/* Grid */}
         <div style={{flex:1,overflowY:'auto',padding:'18px 24px 24px'}}>
-          <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(220px,1fr))',gap:14}}>
-            {filtered.map(tpl=>(
-              <div key={tpl.id} onMouseEnter={()=>setHov(tpl.id)} onMouseLeave={()=>setHov(null)} onClick={()=>newFromTemplate(tpl.id)} style={{borderRadius:13,overflow:'hidden',cursor:'pointer',border:`1.5px solid ${hov===tpl.id?'rgba(27,94,32,0.25)':'#F3F4F6'}`,boxShadow:hov===tpl.id?'0 10px 28px rgba(0,0,0,0.11)':'0 2px 8px rgba(0,0,0,0.05)',transform:hov===tpl.id?'translateY(-2px) scale(1.01)':'none',transition:'all .2s cubic-bezier(0.34,1.56,0.64,1)'}}>
-                <div style={{height:120,background:tpl.grad,position:'relative',overflow:'hidden'}}>
-                  <div style={{position:'absolute',right:-16,top:-16,width:90,height:90,borderRadius:'50%',background:'rgba(255,255,255,0.12)'}}/>
-                  <div style={{position:'absolute',top:10,left:10}}>
-                    <span style={{backgroundColor:'rgba(255,255,255,0.2)',backdropFilter:'blur(6px)',color:'white',fontSize:8.5,fontWeight:700,letterSpacing:'0.1em',textTransform:'uppercase',padding:'2px 7px',borderRadius:4}}>{tpl.cat}</span>
+          {isMyTemplates && filtered.length === 0 && (
+            <div style={{textAlign:'center',padding:'40px 20px',color:'#9CA3AF'}}>
+              <div style={{fontSize:32,marginBottom:12}}>📁</div>
+              <div style={{fontSize:13,fontWeight:600,color:'#374151',marginBottom:6}}>{t('myTemplates')}</div>
+              <div style={{fontSize:12,lineHeight:1.6}}>{t('noUserTemplates')}</div>
+            </div>
+          )}
+          <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(200px,1fr))',gap:14}}>
+            {isMyTemplates ? filtered.map(tpl=>(
+              <div key={tpl.id} onMouseEnter={()=>setHov(tpl.id)} onMouseLeave={()=>setHov(null)} style={{borderRadius:13,overflow:'hidden',border:`1.5px solid ${hov===tpl.id?'rgba(124,58,237,0.3)':'#F3F4F6'}`,boxShadow:hov===tpl.id?'0 10px 28px rgba(0,0,0,0.11)':'0 2px 8px rgba(0,0,0,0.05)',transform:hov===tpl.id?'translateY(-2px) scale(1.01)':'none',transition:'all .2s cubic-bezier(0.34,1.56,0.64,1)'}}>
+                <div style={{height:80,background:tpl.design?.headerBg||'linear-gradient(135deg,#7C3AED,#A78BFA)',position:'relative',overflow:'hidden',cursor:'pointer'}} onClick={()=>useUserTemplate(tpl.id)}>
+                  <div style={{position:'absolute',top:8,left:9}}>
+                    <span style={{backgroundColor:'rgba(255,255,255,0.25)',color:'white',fontSize:8,fontWeight:700,letterSpacing:'0.1em',textTransform:'uppercase',padding:'2px 7px',borderRadius:4}}>{t('catMyTemplates')}</span>
                   </div>
-                  <div style={{position:'absolute',bottom:9,left:10,right:10}}>
-                    <div style={{fontSize:7.5,color:'rgba(255,255,255,0.65)',letterSpacing:'0.1em',textTransform:'uppercase',marginBottom:2}}>{tpl.catLabel}</div>
-                    <div style={{fontSize:10.5,fontWeight:700,color:'white',lineHeight:1.2,overflow:'hidden',display:'-webkit-box',WebkitLineClamp:2,WebkitBoxOrient:'vertical'}}>{tpl.title}</div>
+                  <div style={{position:'absolute',bottom:8,left:9,right:9}}>
+                    <div style={{fontSize:9,fontWeight:700,color:'white',lineHeight:1.2,overflow:'hidden',display:'-webkit-box',WebkitLineClamp:2,WebkitBoxOrient:'vertical'}}>{tpl.card?.title||tpl.name}</div>
                   </div>
                 </div>
-                <div style={{padding:'10px 12px 12px',backgroundColor:'white'}}>
-                  <div style={{fontSize:13,fontWeight:700,color:'#111827',marginBottom:2}}>{tpl.name}</div>
-                  <div style={{fontSize:10.5,color:'#6B7280',lineHeight:1.4,marginBottom:8}}>{tpl.desc}</div>
+                <div style={{padding:'9px 11px 11px',backgroundColor:'white'}}>
+                  {editingId===tpl.id ? (
+                    <div style={{marginBottom:8}}>
+                      <input autoFocus value={editingName} onChange={e=>setEditingName(e.target.value)}
+                        onKeyDown={e=>{if(e.key==='Enter'){renameUserTemplate(tpl.id,editingName);setEditingId(null);}if(e.key==='Escape')setEditingId(null);}}
+                        style={{width:'100%',height:28,padding:'0 7px',fontSize:11,borderRadius:5,border:'1.5px solid #7C3AED',outline:'none',marginBottom:5}}/>
+                      <div style={{display:'flex',gap:4}}>
+                        <button onClick={()=>{renameUserTemplate(tpl.id,editingName);setEditingId(null);}} style={{flex:1,height:24,borderRadius:5,border:'none',background:'#7C3AED',color:'white',fontSize:10,fontWeight:600,cursor:'pointer'}}>{t('save')}</button>
+                        <button onClick={()=>setEditingId(null)} style={{flex:1,height:24,borderRadius:5,border:'1px solid #E5E7EB',background:'white',color:'#6B7280',fontSize:10,cursor:'pointer'}}>{t('cancel')}</button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div style={{fontSize:12,fontWeight:700,color:'#111827',marginBottom:1,overflow:'hidden',whiteSpace:'nowrap',textOverflow:'ellipsis'}}>{tpl.name}</div>
+                  )}
+                  <div style={{fontSize:9.5,color:'#9CA3AF',marginBottom:8}}>{new Date(tpl.createdAt).toLocaleDateString()}</div>
+                  <div style={{display:'flex',alignItems:'center',gap:4}}>
+                    <button onClick={()=>useUserTemplate(tpl.id)} style={{flex:2,height:26,borderRadius:5,border:'none',background:'#7C3AED',color:'white',fontSize:10,fontWeight:600,cursor:'pointer'}}>{t('useTemplate')}</button>
+                    <button onClick={e=>{e.stopPropagation();updateUserTemplate(tpl.id);setUpdatedId(tpl.id);setTimeout(()=>setUpdatedId(null),2000);}} title={t('updateTemplate')}
+                      style={{flex:1,height:26,borderRadius:5,border:`1px solid ${updatedId===tpl.id?'#16A34A':'#D1FAE5'}`,background:updatedId===tpl.id?'#DCFCE7':'#F0FDF4',color:updatedId===tpl.id?'#16A34A':'#1B5E20',fontSize:9.5,fontWeight:600,cursor:'pointer'}}>
+                      {updatedId===tpl.id?'✓':'↑'} {updatedId===tpl.id?'Saved':t('updateTemplate').split(' ')[0]}
+                    </button>
+                    <button onClick={e=>{e.stopPropagation();setEditingId(tpl.id);setEditingName(tpl.name);}} title={t('editTemplate')}
+                      style={{width:26,height:26,borderRadius:5,border:'1px solid #E5E7EB',background:'white',color:'#6B7280',fontSize:12,cursor:'pointer'}}>✏</button>
+                    <button onClick={e=>{e.stopPropagation();if(window.confirm('Delete this template?'))deleteUserTemplate(tpl.id);}} title={t('deleteTemplate')}
+                      style={{width:26,height:26,borderRadius:5,border:'1px solid #FCA5A5',background:'#FEF2F2',color:'#DC2626',fontSize:11,cursor:'pointer'}}>🗑</button>
+                  </div>
+                </div>
+              </div>
+            )) : filtered.map(tpl=>(
+              <div key={tpl.id} onMouseEnter={()=>setHov(tpl.id)} onMouseLeave={()=>setHov(null)} onClick={()=>newFromTemplate(tpl.id)} style={{borderRadius:13,overflow:'hidden',cursor:'pointer',border:`1.5px solid ${hov===tpl.id?'rgba(27,94,32,0.25)':'#F3F4F6'}`,boxShadow:hov===tpl.id?'0 10px 28px rgba(0,0,0,0.11)':'0 2px 8px rgba(0,0,0,0.05)',transform:hov===tpl.id?'translateY(-2px) scale(1.01)':'none',transition:'all .2s cubic-bezier(0.34,1.56,0.64,1)'}}>
+                <div style={{height:110,background:tpl.grad,position:'relative',overflow:'hidden'}}>
+                  <div style={{position:'absolute',right:-16,top:-16,width:80,height:80,borderRadius:'50%',background:'rgba(255,255,255,0.12)'}}/>
+                  <div style={{position:'absolute',top:9,left:9}}>
+                    <span style={{backgroundColor:'rgba(255,255,255,0.2)',backdropFilter:'blur(6px)',color:'white',fontSize:8,fontWeight:700,letterSpacing:'0.1em',textTransform:'uppercase',padding:'2px 7px',borderRadius:4}}>{CAT_LABELS[tpl.cat]||tpl.cat}</span>
+                  </div>
+                  <div style={{position:'absolute',bottom:8,left:9,right:9}}>
+                    <div style={{fontSize:9,fontWeight:700,color:'white',lineHeight:1.2,overflow:'hidden',display:'-webkit-box',WebkitLineClamp:2,WebkitBoxOrient:'vertical'}}>{tpl.title}</div>
+                  </div>
+                </div>
+                <div style={{padding:'9px 11px 11px',backgroundColor:'white'}}>
+                  <div style={{fontSize:12.5,fontWeight:700,color:'#111827',marginBottom:2}}>{tpl.name}</div>
+                  <div style={{fontSize:10,color:'#6B7280',lineHeight:1.4,marginBottom:7}}>{tpl.desc}</div>
                   <div style={{display:'flex',alignItems:'center',justifyContent:'space-between'}}>
-                    <span style={{fontSize:9.5,color:'#9CA3AF'}}>{tpl.sections.length} sections</span>
-                    <span style={{fontSize:11.5,fontWeight:600,color:hov===tpl.id?'#1B5E20':'#9CA3AF',transition:'color .15s'}}>Use →</span>
+                    <span style={{fontSize:9.5,color:'#9CA3AF'}}>{tpl.sections.length} {t('sectionsLabel')}</span>
+                    <span style={{fontSize:11,fontWeight:600,color:hov===tpl.id?'#1B5E20':'#9CA3AF',transition:'color .15s'}}>{t('useTemplate')}</span>
                   </div>
                 </div>
               </div>
@@ -733,21 +1157,184 @@ function TemplateModal() {
   );
 }
 
-// ─── SHARED UI ATOMS ─────────────────────────────────────────────────────────
-const inp = {width:'100%',height:30,padding:'0 9px',fontSize:12,borderRadius:6,border:'1px solid #E5E7EB',backgroundColor:'white',color:'#111827',outline:'none',marginBottom:2,fontFamily:'Inter,system-ui'};
+// ─── MOBILE LAYOUT (with swipe gesture support) ────────────────────────────────
+const TAB_ORDER = ['sidebar','canvas','panel'];
+function MobileLayout({ cardRef }) {
+  const { mobileTab, setMobileTab } = useApp();
+  const touchStartX = useRef(null);
+  const touchStartY = useRef(null);
 
-function PanelGroup({title,children,action}){
-  return <div style={{backgroundColor:'white',borderRadius:9,border:'1px solid #F3F4F6',padding:'9px 11px',marginBottom:2}}>
-    <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',fontSize:10,fontWeight:700,color:'#374151',letterSpacing:'0.05em',textTransform:'uppercase',marginBottom:8}}>{title}{action}</div>
-    {children}
-  </div>;
+  const onTouchStart = e => {
+    touchStartX.current = e.touches[0].clientX;
+    touchStartY.current = e.touches[0].clientY;
+  };
+  const onTouchEnd = e => {
+    if (touchStartX.current === null) return;
+    const dx = touchStartX.current - e.changedTouches[0].clientX;
+    const dy = Math.abs(touchStartY.current - e.changedTouches[0].clientY);
+    if (Math.abs(dx) > 60 && Math.abs(dx) > dy * 1.5) {
+      const cur = TAB_ORDER.indexOf(mobileTab);
+      if (dx > 0 && cur < TAB_ORDER.length - 1) setMobileTab(TAB_ORDER[cur + 1]);
+      if (dx < 0 && cur > 0) setMobileTab(TAB_ORDER[cur - 1]);
+    }
+    touchStartX.current = null;
+    touchStartY.current = null;
+  };
+
+  // Bottom padding accounts for the fixed bottom nav (60px) + safe area
+  const bottomPad = 'calc(60px + env(safe-area-inset-bottom, 0px))';
+
+  return (
+    <div style={{flex:1,overflow:'hidden',position:'relative'}}
+         onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+      {/* Canvas always mounted (needed for export cardRef), hidden via CSS when not active */}
+      <div style={{position:'absolute',inset:0,paddingBottom:bottomPad,zIndex:1,
+                   visibility:mobileTab==='canvas'?'visible':'hidden',
+                   pointerEvents:mobileTab==='canvas'?'auto':'none'}}>
+        <Canvas cardRef={cardRef}/>
+      </div>
+      {/* Sidebar */}
+      <div className={mobileTab==='sidebar'?'slide-in':''} style={{
+        position:'absolute',inset:0,paddingBottom:bottomPad,zIndex:2,
+        overflowY:'auto',backgroundColor:'white',
+        display:mobileTab==='sidebar'?'block':'none'}}>
+        <LeftSidebar mobile/>
+      </div>
+      {/* Panel */}
+      <div className={mobileTab==='panel'?'slide-in':''} style={{
+        position:'absolute',inset:0,paddingBottom:bottomPad,zIndex:2,
+        overflowY:'auto',backgroundColor:'#F8F9FA',
+        display:mobileTab==='panel'?'block':'none'}}>
+        <RightPanel cardRef={cardRef} mobile/>
+      </div>
+    </div>
+  );
 }
+
+// ─── MOBILE BOTTOM NAV ────────────────────────────────────────────────────────
+function MobileBottomNav() {
+  const { mobileTab, setMobileTab, t } = useApp();
+  const tabs = [['sidebar','☰',t('navCards')],['canvas','◻',t('navPreview')],['panel','✏',t('navEdit')]];
+  return (
+    // position:fixed + z-index ensures it's always visible above any content
+    <div style={{
+      position:'fixed', bottom:0, left:0, right:0, zIndex:9998,
+      height:'calc(60px + env(safe-area-inset-bottom, 0px))',
+      paddingBottom:'env(safe-area-inset-bottom, 0px)',
+      backgroundColor:'white', borderTop:'1px solid #E5E7EB',
+      display:'flex', alignItems:'stretch', flexShrink:0,
+    }}>
+      {tabs.map(([id,icon,label])=>(
+        <button key={id}
+          onTouchEnd={e=>{e.preventDefault();setMobileTab(id);}}
+          onClick={()=>setMobileTab(id)}
+          style={{flex:1,display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',
+                  gap:2,border:'none',
+                  background:mobileTab===id?'#F0FDF4':'white',
+                  color:mobileTab===id?'#1B5E20':'#6B7280',
+                  cursor:'pointer',padding:'8px 0',transition:'all .15s',
+                  WebkitTapHighlightColor:'transparent',
+                  userSelect:'none'}}>
+          <span style={{fontSize:22,lineHeight:1}}>{icon}</span>
+          <span style={{fontSize:11,fontWeight:mobileTab===id?700:500}}>{label}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// ─── SHARED UI ATOMS ──────────────────────────────────────────────────────────
+const inp = {width:'100%',height:30,padding:'0 9px',fontSize:12,borderRadius:6,border:'1px solid #E5E7EB',backgroundColor:'white',color:'#111827',outline:'none',marginBottom:2,fontFamily:'Inter,system-ui'};
+function PanelGroup({title,children,action}){return <div style={{backgroundColor:'white',borderRadius:9,border:'1px solid #F3F4F6',padding:'9px 11px',marginBottom:2}}><div style={{display:'flex',alignItems:'center',justifyContent:'space-between',fontSize:10,fontWeight:700,color:'#374151',letterSpacing:'0.05em',textTransform:'uppercase',marginBottom:8}}>{title}{action}</div>{children}</div>;}
 function PLabel({children}){return <div style={{fontSize:10.5,fontWeight:500,color:'#6B7280',marginBottom:3,marginTop:5}}>{children}</div>;}
 function Ico({children,onClick,color='#6B7280'}){const [h,setH]=useState(false);return <button onMouseEnter={()=>setH(true)} onMouseLeave={()=>setH(false)} onClick={onClick} style={{width:24,height:24,display:'flex',alignItems:'center',justifyContent:'center',borderRadius:4,border:'none',background:h?'#F3F4F6':'none',color,cursor:'pointer',flexShrink:0,fontSize:12}}>{children}</button>;}
 function Pill({children,onClick}){return <button onClick={onClick} style={{background:'none',border:'none',color:'#16A34A',fontSize:10.5,fontWeight:600,cursor:'pointer',display:'flex',alignItems:'center',gap:2}}>{children}</button>;}
 function Toggle({checked,onChange}){return <div onClick={()=>onChange(!checked)} style={{width:32,height:17,borderRadius:8,backgroundColor:checked?'#16A34A':'#D1D5DB',cursor:'pointer',position:'relative',transition:'background .2s',flexShrink:0}}><div style={{width:13,height:13,borderRadius:'50%',backgroundColor:'white',position:'absolute',top:2,left:checked?17:2,transition:'left .2s',boxShadow:'0 1px 3px rgba(0,0,0,0.2)'}}/></div>;}
 function Seg({opts,val,onChange}){return <div style={{display:'flex',gap:3,backgroundColor:'#F3F4F6',borderRadius:6,padding:3,marginBottom:5}}>{opts.map(([v,l])=><button key={v} onClick={()=>onChange(v)} style={{flex:1,height:25,borderRadius:4,border:'none',background:String(val)===String(v)?'white':'none',color:String(val)===String(v)?'#111827':'#6B7280',fontSize:10.5,fontWeight:String(val)===String(v)?700:400,cursor:'pointer',boxShadow:String(val)===String(v)?'0 1px 3px rgba(0,0,0,0.08)':'none',transition:'all .15s'}}>{l}</button>)}</div>;}
-function SRow({val,min,max,step=1,unit,onChange,fmt}){return <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:6}}><input type="range" min={min} max={max} step={step} value={val} onChange={e=>onChange(e.target.value)} style={{flex:1}}/><span style={{fontSize:10.5,color:'#6B7280',minWidth:30}}>{fmt?fmt(val):val}{unit}</span></div>;}
+function SRow({val,min,max,step=1,unit,onChange,fmt}){return <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:6}}><input type="range" min={min} max={max} step={step} value={val} onChange={e=>onChange(e.target.value)} style={{flex:1}}/><span style={{fontSize:10.5,color:'#6B7280',minWidth:34,textAlign:'right'}}>{fmt?fmt(val):val}{unit}</span></div>;}
+
+// ─── CONTROL PANEL ────────────────────────────────────────────────────────────
+function ControlPanel() {
+  const { appSettings, updateAppSettings, setShowControlPanel, t } = useApp();
+  const [nameVal, setNameVal] = useState(appSettings.name);
+
+  return (
+    <div className="fade-in" style={{position:'fixed',inset:0,zIndex:9500,display:'flex',justifyContent:'flex-end'}} onClick={()=>setShowControlPanel(false)}>
+      <div className="modal-enter" onClick={e=>e.stopPropagation()}
+        style={{width:320,maxWidth:'94vw',height:'100%',backgroundColor:'white',boxShadow:'-8px 0 40px rgba(0,0,0,0.15)',display:'flex',flexDirection:'column',overflow:'hidden'}}>
+
+        {/* Header */}
+        <div style={{padding:'18px 20px 14px',borderBottom:'1px solid #E5E7EB',display:'flex',alignItems:'center',justifyContent:'space-between',flexShrink:0}}>
+          <div>
+            <div style={{fontSize:15,fontWeight:800,color:'#111827'}}>⚙ {t('controlPanel')}</div>
+            <div style={{fontSize:10.5,color:'#9CA3AF',marginTop:1}}>Customize your workspace</div>
+          </div>
+          <button onClick={()=>setShowControlPanel(false)} style={{width:30,height:30,borderRadius:8,border:'1px solid #E5E7EB',background:'white',cursor:'pointer',fontSize:14,color:'#6B7280'}}>✕</button>
+        </div>
+
+        <div style={{flex:1,overflowY:'auto',padding:'14px 16px',display:'flex',flexDirection:'column',gap:10}}>
+
+          {/* App Name */}
+          <PanelGroup title={t('settingsAppName')}>
+            <input value={nameVal} onChange={e=>setNameVal(e.target.value)}
+              onBlur={()=>updateAppSettings({name:nameVal||'Executive Card Studio'})}
+              onKeyDown={e=>{if(e.key==='Enter')updateAppSettings({name:nameVal||'Executive Card Studio'});}}
+              style={{...inp,fontSize:13}} placeholder="Executive Card Studio"/>
+            <div style={{fontSize:10,color:'#9CA3AF',marginTop:3}}>Appears in the top bar and browser tab</div>
+          </PanelGroup>
+
+          {/* App Logo */}
+          <PanelGroup title={t('settingsLogo')}>
+            <Seg opts={[['initials',t('settingsInitials')],['image',t('settingsUploadLogo')]]} val={appSettings.logoType} onChange={v=>updateAppSettings({logoType:v})}/>
+            {appSettings.logoType==='initials' && (
+              <div style={{display:'flex',alignItems:'center',gap:10,marginTop:6}}>
+                <div style={{width:40,height:40,borderRadius:10,background:'linear-gradient(135deg,#1B5E20,#43A047)',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}>
+                  <span style={{color:'white',fontSize:18,fontWeight:900}}>{(nameVal||'E')[0].toUpperCase()}</span>
+                </div>
+                <div style={{fontSize:11,color:'#6B7280',lineHeight:1.4}}>The app logo uses the first letter of your app name.</div>
+              </div>
+            )}
+            {appSettings.logoType==='image' && (
+              appSettings.logoUrl ? (
+                <div style={{display:'flex',alignItems:'center',gap:10,marginTop:6,padding:'8px',background:'#F9FAFB',borderRadius:8,border:'1px solid #E5E7EB'}}>
+                  <img src={appSettings.logoUrl} style={{width:44,height:44,objectFit:'contain',borderRadius:8,background:'white',padding:3,border:'1px solid #E5E7EB'}} alt="App logo"/>
+                  <div>
+                    <div style={{fontSize:11,fontWeight:600,color:'#374151',marginBottom:3}}>Custom logo uploaded</div>
+                    <button onClick={()=>updateAppSettings({logoUrl:null})} style={{fontSize:10.5,color:'#DC2626',background:'none',border:'none',cursor:'pointer',padding:0}}>✕ Remove</button>
+                  </div>
+                </div>
+              ) : (
+                <label style={{display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',gap:4,height:60,borderRadius:8,border:'1.5px dashed #D1FAE5',background:'#F0FDF4',cursor:'pointer',marginTop:6}}>
+                  <span style={{fontSize:20}}>🖼</span>
+                  <span style={{fontSize:11,color:'#16A34A',fontWeight:600}}>Click to upload logo image</span>
+                  <input type="file" accept="image/*" style={{display:'none'}} onChange={e=>{
+                    const f=e.target.files?.[0]; if(!f) return;
+                    const r=new FileReader(); r.onload=ev=>updateAppSettings({logoUrl:ev.target.result}); r.readAsDataURL(f); e.target.value='';
+                  }}/>
+                </label>
+              )
+            )}
+          </PanelGroup>
+
+          {/* Canvas Background */}
+          <PanelGroup title={t('settingsCanvasBg')}>
+            <Seg opts={[['dots',t('bgDots')],['none',t('bgNone')]]} val={appSettings.canvasBg||'dots'} onChange={v=>updateAppSettings({canvasBg:v})}/>
+          </PanelGroup>
+
+          {/* Reset */}
+          <button onClick={()=>{
+            if(window.confirm('Reset all app settings to defaults?')){
+              updateAppSettings({name:'Executive Card Studio',logoType:'initials',logoUrl:null,canvasBg:'dots'});
+              setNameVal('Executive Card Studio');
+            }
+          }} style={{width:'100%',height:34,borderRadius:7,border:'1px solid #FCA5A5',background:'#FEF2F2',color:'#DC2626',fontSize:11.5,fontWeight:600,cursor:'pointer',marginTop:4}}>
+            ↺ {t('settingsReset')}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 // ─── APP ROOT ─────────────────────────────────────────────────────────────────
 function App() {
@@ -761,10 +1348,53 @@ function App() {
   const [zoom, setZoom] = useState(75);
   const [isPresenting, setPresenting] = useState(false);
   const [saveStatus, setSaveStatus] = useState('saved');
+  const [lang, setLang] = useState('en');
+  const [mobileTab, setMobileTab] = useState('canvas');
+  const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
+
+  // ── User Templates ──
+  const [userTemplates, setUserTemplates] = useState(()=>{
+    try{const r=localStorage.getItem('ecs-user-templates');return r?JSON.parse(r):[];}catch{return[];}
+  });
+
+  // ── Uploaded Fonts ──
+  const [uploadedFonts, setUploadedFonts] = useState([]);
+  useEffect(()=>{
+    (async()=>{
+      try {
+        const stored = JSON.parse(localStorage.getItem('ecs-fonts')||'[]');
+        const names = [];
+        for (const {name, dataUrl} of stored) {
+          try {
+            const ff = new FontFace(name, `url(${dataUrl})`);
+            await ff.load();
+            document.fonts.add(ff);
+            names.push(name);
+          } catch(e){ console.warn('Font load failed:',name,e); }
+        }
+        setUploadedFonts(names);
+      } catch(e){}
+    })();
+  },[]);
+
+  // Update html dir when lang changes
+  useEffect(()=>{
+    document.documentElement.lang = lang;
+  },[lang]);
+
+  // Responsive: detect mobile
+  useEffect(()=>{
+    const fn = () => setIsMobile(window.innerWidth < 768);
+    window.addEventListener('resize', fn);
+    return ()=>window.removeEventListener('resize', fn);
+  },[]);
+
+  // Translation helper
+  const t = key => STRINGS[lang]?.[key] || STRINGS.en[key] || key;
 
   // Auto-save
   useEffect(()=>{
-    const t = setTimeout(()=>{
+    const tid = setTimeout(()=>{
       const cardData = {card,design,layout};
       setSavedCards(prev=>{
         const exists = prev.findIndex(c=>c.card.id===card.id);
@@ -774,54 +1404,120 @@ function App() {
       });
       setSaveStatus('saved');
     },1800);
-    return ()=>clearTimeout(t);
+    return ()=>clearTimeout(tid);
   },[card,design,layout]);
 
   const updateCard = updates => setCard(c=>({...c,...updates}));
-  const updateSection = (id, updates) => setCard(c=>({...c, sections:c.sections.map(s=>s.id===id?{...s,...updates}:s)}));
-  const addSection = () => setCard(c=>({...c, sections:[...c.sections,{id:Math.random().toString(36).slice(2),label:'NEW SECTION',mode:'paragraph',content:'',visible:true,twoLeft:false,bullets:[''],chips:[]}]}));
-  const removeSection = id => setCard(c=>({...c, sections:c.sections.filter(s=>s.id!==id)}));
+  const updateSection = (id, updates) => setCard(c=>({...c,sections:c.sections.map(s=>s.id===id?{...s,...updates}:s)}));
+  const addSection = () => setCard(c=>({...c,sections:[...c.sections,{id:Math.random().toString(36).slice(2),label:'NEW SECTION',mode:'paragraph',content:'',visible:true,twoLeft:false,bullets:[''],chips:[]}]}));
+  const removeSection = id => setCard(c=>({...c,sections:c.sections.filter(s=>s.id!==id)}));
   const moveSection = (from,to) => setCard(c=>{const s=[...c.sections];const[m]=s.splice(from,1);s.splice(to,0,m);return{...c,sections:s};});
-  const updateFooter = updates => setCard(c=>({...c, footer:{...c.footer,...updates}}));
-  const updateKPI = (id,updates) => setCard(c=>({...c, kpis:c.kpis.map(k=>k.id===id?{...k,...updates}:k)}));
-  const addKPI = () => setCard(c=>({...c, kpis:[...c.kpis,{id:Math.random().toString(36).slice(2),value:'0',label:'Metric',trend:'neutral',change:''}]}));
-  const removeKPI = id => setCard(c=>({...c, kpis:c.kpis.filter(k=>k.id!==id)}));
-
+  const updateFooter = updates => setCard(c=>({...c,footer:{...c.footer,...updates}}));
+  const updateKPI = (id,updates) => setCard(c=>({...c,kpis:c.kpis.map(k=>k.id===id?{...k,...updates}:k)}));
+  const addKPI = () => setCard(c=>({...c,kpis:[...c.kpis,{id:Math.random().toString(36).slice(2),value:'0',label:'Metric',trend:'neutral',change:''}]}));
+  const removeKPI = id => setCard(c=>({...c,kpis:c.kpis.filter(k=>k.id!==id)}));
   const updateDesign = updates => setDesign(d=>({...d,...updates}));
   const applyTheme = id => {
-    const t=THEMES[id]; if(!t) return;
-    setDesign(d=>({...d, theme:id, headerBg:t.headerBg, headerText:t.headerText, accent:t.accent, bodyBg:t.bodyBg, bodyText:t.bodyText, chipBg:t.chipBg, chipText:t.chipText, shape:t.shape}));
+    const th=THEMES[id]; if(!th) return;
+    setDesign(d=>({...d,theme:id,headerBg:th.headerBg,headerText:th.headerText,accent:th.accent,bodyBg:th.bodyBg,bodyText:th.bodyText,chipBg:th.chipBg,chipText:th.chipText,shape:th.shape}));
   };
   const updateLayout = updates => setLayout(l=>({...l,...updates}));
-
-  const loadCard = id => {
-    const f = savedCards.find(c=>c.card.id===id); if(!f) return;
-    setCard(f.card); setDesign(f.design); setLayout(f.layout);
-  };
+  const loadCard = id => { const f=savedCards.find(c=>c.card.id===id); if(!f) return; setCard(f.card); setDesign(f.design); setLayout(f.layout); if(isMobile) setMobileTab('canvas'); };
   const deleteCard = id => setSavedCards(prev=>{const u=prev.filter(c=>c.card.id!==id);localStorage.setItem('ecs-v2-cards',JSON.stringify(u));return u;});
+  const duplicateCard = id => {
+    const f=savedCards.find(c=>c.card.id===id); if(!f) return;
+    const nc={...f.card,id:Math.random().toString(36).slice(2),title:(f.card.title||'Card')+' (Copy)'};
+    const ne={card:nc,design:{...f.design},layout:{...f.layout}};
+    setSavedCards(prev=>{const u=[ne,...prev];localStorage.setItem('ecs-v2-cards',JSON.stringify(u));return u;});
+    setCard(nc); setDesign({...f.design}); setLayout({...f.layout});
+    if(isMobile) setMobileTab('canvas');
+  };
+
+  // ── User Template functions ──
+  const saveAsTemplate = name => {
+    const entry = {id:Math.random().toString(36).slice(2),name:name||card.title||'My Template',createdAt:new Date().toISOString(),card:{...card},design:{...design},layout:{...layout}};
+    setUserTemplates(prev=>{const u=[entry,...prev];localStorage.setItem('ecs-user-templates',JSON.stringify(u));return u;});
+  };
+  const deleteUserTemplate = id => {
+    setUserTemplates(prev=>{const u=prev.filter(t=>t.id!==id);localStorage.setItem('ecs-user-templates',JSON.stringify(u));return u;});
+  };
+  const useUserTemplate = id => {
+    const tpl=userTemplates.find(t=>t.id===id); if(!tpl) return;
+    setCard({...tpl.card,id:Math.random().toString(36).slice(2)});
+    setDesign({...tpl.design});
+    setLayout({...tpl.layout});
+    setShowTemplates(false);
+    if(isMobile) setMobileTab('canvas');
+  };
+  const updateUserTemplate = id => {
+    setUserTemplates(prev=>{const u=prev.map(tp=>tp.id===id?{...tp,card:{...card},design:{...design},layout:{...layout},updatedAt:new Date().toISOString()}:tp);localStorage.setItem('ecs-user-templates',JSON.stringify(u));return u;});
+  };
+  const renameUserTemplate = (id, name) => {
+    setUserTemplates(prev=>{const u=prev.map(tp=>tp.id===id?{...tp,name}:tp);localStorage.setItem('ecs-user-templates',JSON.stringify(u));return u;});
+  };
+
+  // ── App Settings (Control Panel) ──
+  const [appSettings, setAppSettings] = useState(()=>{
+    try{return JSON.parse(localStorage.getItem('ecs-app-settings')||'null')||{name:'Executive Card Studio',logoType:'initials',logoUrl:null,canvasBg:'dots'};}
+    catch{return{name:'Executive Card Studio',logoType:'initials',logoUrl:null,canvasBg:'dots'};}
+  });
+  const [showControlPanel, setShowControlPanel] = useState(false);
+  useEffect(()=>{localStorage.setItem('ecs-app-settings',JSON.stringify(appSettings));},[appSettings]);
+  useEffect(()=>{document.title=appSettings.name||'Executive Card Studio';},[appSettings.name]);
+  const updateAppSettings = updates => setAppSettings(s=>({...s,...updates}));
+
+  // ── Font upload functions ──
+  const addUploadedFont = async (name, dataUrl) => {
+    try {
+      const ff = new FontFace(name, `url(${dataUrl})`);
+      await ff.load();
+      document.fonts.add(ff);
+      setUploadedFonts(prev=>[...new Set([...prev,name])]);
+      const stored = JSON.parse(localStorage.getItem('ecs-fonts')||'[]');
+      localStorage.setItem('ecs-fonts',JSON.stringify([...stored.filter(f=>f.name!==name),{name,dataUrl}]));
+    } catch(e){ console.error('Font upload failed:',e); alert('Font upload failed: '+e.message); }
+  };
+  const removeUploadedFont = name => {
+    setUploadedFonts(prev=>prev.filter(f=>f!==name));
+    const stored = JSON.parse(localStorage.getItem('ecs-fonts')||'[]');
+    localStorage.setItem('ecs-fonts',JSON.stringify(stored.filter(f=>f.name!==name)));
+    if(design.fontFamily===name) updateDesign({fontFamily:'Inter'});
+  };
 
   const newFromTemplate = id => {
-    const tpl = TEMPLATES.find(t=>t.id===id); if(!tpl) return;
-    const t = THEMES[tpl.theme]||THEMES['policy-green'];
-    setCard({id:Math.random().toString(36).slice(2),type:id,title:tpl.title,subtitle:'',catLabel:tpl.catLabel,refCode:tpl.refCode,sections:tpl.sections.map(s=>({...s,id:Math.random().toString(36).slice(2)})),footer:{...tpl.footer},kpis:tpl.kpis.map(k=>({...k,id:Math.random().toString(36).slice(2)}))});
-    setDesign(d=>({...d,theme:tpl.theme,headerBg:t.headerBg,headerText:t.headerText,accent:t.accent,bodyBg:t.bodyBg,bodyText:t.bodyText,chipBg:t.chipBg,chipText:t.chipText,shape:t.shape}));
+    const tpl = TEMPLATES.find(tp=>tp.id===id); if(!tpl) return;
+    const th = THEMES[tpl.theme]||THEMES['policy-green'];
+    setCard({id:Math.random().toString(36).slice(2),type:id,title:tpl.title,subtitle:'',catLabel:tpl.catLabel,refCode:tpl.refCode,sections:tpl.sections.map(s=>({...s,id:Math.random().toString(36).slice(2)})),footer:{...tpl.footer},kpis:(tpl.kpis||[]).map(k=>({...k,id:Math.random().toString(36).slice(2)}))});
+    setDesign(d=>({...d,theme:tpl.theme,headerBg:th.headerBg,headerText:th.headerText,accent:th.accent,bodyBg:th.bodyBg,bodyText:th.bodyText,chipBg:th.chipBg,chipText:th.chipText,shape:th.shape,...(tpl.designOverrides||{})}));
+    if(tpl.defaultOrientation) setLayout(l=>({...l,orientation:tpl.defaultOrientation}));
     setShowTemplates(false);
+    if(isMobile) setMobileTab('canvas');
   };
 
-  const ctx = {card,design,layout,savedCards,activePanel,setActivePanel,zoom,setZoom,isPresenting,setPresenting,showTemplates,setShowTemplates,saveStatus,updateCard,updateSection,addSection,removeSection,moveSection,updateFooter,updateKPI,addKPI,removeKPI,updateDesign,applyTheme,updateLayout,loadCard,deleteCard,newFromTemplate};
+  const ctx = {card,design,layout,savedCards,activePanel,setActivePanel,zoom,setZoom,isPresenting,setPresenting,showTemplates,setShowTemplates,saveStatus,updateCard,updateSection,addSection,removeSection,moveSection,updateFooter,updateKPI,addKPI,removeKPI,updateDesign,applyTheme,updateLayout,loadCard,deleteCard,duplicateCard,newFromTemplate,lang,setLang,mobileTab,setMobileTab,isMobile,t,userTemplates,saveAsTemplate,deleteUserTemplate,useUserTemplate,updateUserTemplate,renameUserTemplate,uploadedFonts,addUploadedFont,removeUploadedFont,appSettings,updateAppSettings,showControlPanel,setShowControlPanel};
+
+  const appDir = lang==='ar' ? 'rtl' : 'ltr';
 
   return (
     <AppCtx.Provider value={ctx}>
-      <div style={{display:'flex',flexDirection:'column',height:'100vh',overflow:'hidden',fontFamily:'Inter,system-ui,sans-serif'}}>
+      <div style={{display:'flex',flexDirection:'column',height:'100vh',overflow:'hidden',fontFamily:'Inter,system-ui,sans-serif',direction:appDir}}>
         <TopBar/>
-        <div style={{display:'flex',flex:1,overflow:'hidden',minHeight:0}}>
-          <LeftSidebar/>
-          <div style={{flex:1,minWidth:0,overflow:'hidden'}}>
-            <Canvas cardRef={cardRef}/>
+        {isMobile ? (
+          // ── MOBILE LAYOUT ──
+          <MobileLayout cardRef={cardRef}/>
+        ) : (
+          // ── DESKTOP LAYOUT ──
+          <div style={{display:'flex',flex:1,overflow:'hidden',minHeight:0}}>
+            <LeftSidebar/>
+            <div style={{flex:1,minWidth:0,overflow:'hidden'}}>
+              <Canvas cardRef={cardRef}/>
+            </div>
+            <RightPanel cardRef={cardRef}/>
           </div>
-          <RightPanel cardRef={cardRef}/>
-        </div>
+        )}
+        {isMobile && <MobileBottomNav/>}
         {showTemplates&&<TemplateModal/>}
+        {showControlPanel&&<ControlPanel/>}
       </div>
     </AppCtx.Provider>
   );
